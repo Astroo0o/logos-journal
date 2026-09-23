@@ -1,0 +1,420 @@
+# Logos
+
+A private trading journal. One HTML file, your own database behind it.
+
+- **Live at:** https://gcjournal.pages.dev
+- **Database:** Supabase project `GC Asia Journal` (ref `tpjvwmnpvjfifoclvbcm`)
+- **Hosting:** Cloudflare Pages project `gcjournal`
+- **Sign-in:** magic link to albertomontesastroo03@gmail.com — no password
+
+> The app was renamed to Logos on 19 Sep 2026. The URL, the Cloudflare project and
+> the Supabase project keep the old name **by decision, not by oversight** —
+> `logos.pages.dev` belongs to another Cloudflare account and cannot be had, and a
+> custom domain was not worth buying for it. Nobody sees the address but you. The
+> section at the bottom records what it would take, if that ever changes.
+
+---
+
+## Editing the journal
+
+**Edit `deploy/index.html`.** That is the master copy of the live site.
+
+| What you want to change | Where |
+|---|---|
+| Colours, fonts, layout | `<style>` at the top |
+| P&L / R / RR maths | `calc()` |
+| Entry form and saving | `renderTrades()`, `saveTrade()` |
+| The read-only trade viewer | `viewTrade()` |
+| The summary strip above the form | `statStripHTML()` |
+| The log table columns | the `COLS` array |
+| The log's column picker | `colPickHTML()`, `hiddenCols()` |
+| Calendar | `renderCalendar()` |
+| The day / week pop-up | `rangeModal()` |
+| Analytics | `renderAnalytics()` |
+| The Analytics range buttons | the preset list in `renderAnalytics()`, and the filter above it |
+| The Ask tab | `renderAsk()`, `askSend()`, `bindAsk()` |
+| The settings panel | `openSettings()`, `renderData()` |
+| Export / import | `doExport()`, `doImport()`, `cleanTrade()` |
+| Sync | the `CLOUD SYNC` section near the bottom |
+| Labelling and Ask | the `AI` section, and `supabase/functions/ai/index.ts` |
+| Security headers | `deploy/_headers` |
+
+**Test it before publishing:**
+
+```bash
+py tools/serve.py
+```
+
+Open `http://localhost:8123`, press F12, watch the Console for red errors. Click
+**Work offline** at the sign-in prompt — you get the full app on local data without
+spending one of your two hourly magic-link emails.
+
+> Use `tools/serve.py`, not `py -m http.server`. It sends the same headers
+> Cloudflare will, including the Content-Security-Policy, so a CSP mistake breaks
+> the preview instead of breaking the live site. It also sends no-cache, so you
+> stop getting a stale page after an edit.
+
+**Publish:**
+
+```bash
+powershell -ExecutionPolicy Bypass -File "tools\publish.ps1"
+```
+
+That backs up the current version to `backups/`, refuses to build if the publishable
+key is missing or a secret key has crept in, and produces `logos.zip`. Upload it at
+**Cloudflare → Workers & Pages → gcjournal → Create deployment → Production**.
+
+> Upload the **zip**, never loose files. Selecting `index.html` and `_headers`
+> individually builds successfully and then serves 404 — the uploader does not record
+> their paths. This actually happened during setup.
+
+## If you break something
+
+1. **`backups/`** — every publish saves a timestamped copy first, last 10 kept. Copy
+   one back over `deploy/index.html`.
+2. **Cloudflare rollback** — the dashboard keeps every deployment; the `⋯` menu next
+   to an older one restores it without touching your local files.
+
+**Your trades are never at risk from any of this.** They live in Postgres and in each
+browser's cache, not in the HTML.
+
+## How it behaves
+
+- **Log a trade** → saved locally first, pushed immediately, on your other devices
+  within a second or two.
+- **No signal** → still works. The header chip reads *Offline* and changes queue up.
+- **Screenshots** → in a private bucket; downloaded on demand the first time you open
+  that trade on a device, then cached.
+- **Conflicts** → newest edit wins, by timestamp.
+- **Deleting** → writes a tombstone so the deletion reaches your other devices.
+- **Header chips** → save state, sync state, export state, and the settings gear.
+- **The AI features** → the only part that needs a connection *and* a signed-in
+  session. Offline or signed out they say so and the rest of the journal carries
+  on as normal.
+
+## The AI features
+
+Two of them, both off until you deploy the function below, and both additive —
+signed out, offline, or never deployed, the journal is exactly the journal it was.
+
+**Labelling** (gear → *AI labelling*) reads the notes you already wrote and puts
+them into a fixed vocabulary: one of your setup codes, plus any of fourteen tags
+like `moved-stop` or `revenge`. Why bother: once the same thing has the same name
+every time, it can be counted — Analytics grows a **By tag** table showing what
+each habit has actually cost you, and the two *by setup* charts, dormant since the
+setup field left the entry form, come back with real data in them.
+
+> **It only knows the setups you describe.** The *Your setups* box is the
+> only thing that tells it what `P1` means. Leave it empty and every trade comes
+> back unlabelled — tags still work, setups don't. A code with a fixed direction
+> is never applied against that direction, whatever the model says.
+
+It never writes a label the notes don't support, and a trade with no notes is
+never even sent. Rewrite a trade's notes and its labels are dropped until you
+label it again; correct a price and they stay.
+
+**Ask** is the fourth tab (`Alt 4`) and answers questions about the journal.
+The whole journal goes up with the question — a block of exactly-computed totals
+first, then one line per trade and its notes — and the answer is drawn only from
+that. It is told to give sample sizes and to say when a slice is too small to
+mean anything, because most slices of one person's discretionary trading are.
+
+### Which models, and what they cost
+
+**Nothing. Neither provider can bill you** — there is no card on either, and a
+free tier that runs out stops serving until the next day rather than charging.
+
+| | Provider | Model | Free allowance |
+|---|---|---|---|
+| **Labelling** | Cloudflare Workers AI | Llama 3.3 70B | 10,000 Neurons/day |
+| **Ask** | Groq | Llama 3.3 70B | 1,000 req/day · 12,000 tokens/min · 100,000 tokens/day |
+
+Both are set as constants at the top of `supabase/functions/ai/index.ts`.
+`"anthropic"` is still wired for either and is a one-word change back — it is
+the better model for Ask, at real money per question. See *The honest limits*
+below for what you are giving up.
+
+### Deploying it
+
+Four steps, once. Everything below is free and none of it asks for a card.
+
+1. **The database columns.** Supabase dashboard → SQL Editor → New query → paste
+   `supabase/migrations/20260920120000_ai.sql` → Run. Safe to run twice.
+
+2. **A Cloudflare API token**, for labelling. You already have the account this
+   site is hosted on. Dashboard → My Profile → API Tokens → Create Token →
+   Custom token, with **Workers AI: Read** and **Workers AI: Edit**. Copy the
+   token, and copy your **Account ID** from the right-hand side of the Workers
+   & Pages overview page.
+
+3. **A Groq API key**, for Ask. [console.groq.com](https://console.groq.com/keys)
+   → sign up → Create API Key. No card. While you are there, turn on **Zero Data
+   Retention** under Data Controls if you would rather your notes were not
+   logged at all, even for the 30 days Groq keeps them for abuse investigation.
+
+4. **The secrets and the function.** None of these touch `deploy/index.html`:
+
+   ```bash
+   npx supabase login
+   npx supabase link --project-ref tpjvwmnpvjfifoclvbcm
+   ```
+
+   ```bash
+   npx supabase secrets set CF_ACCOUNT_ID=... CF_API_TOKEN=... GROQ_API_KEY=gsk_...
+   ```
+
+   ```bash
+   npx supabase functions deploy ai
+   ```
+
+Reload the site. The gear now offers to label your trades.
+
+> **Why a function and not a fetch from the page.** Any of these keys in
+> `deploy/index.html` would be readable by anyone who opens the site and
+> spendable by them too — a free allowance is still worth stealing.
+> `tools/publish.ps1` refuses to build a file containing an `sk-ant-` or `gsk_`
+> key, or a direct call to the Cloudflare AI API, next to its check for
+> `sb_secret_`. The function also costs nothing in policy terms: it is served
+> from `https://tpjvwmnpvjfifoclvbcm.supabase.co/functions/v1/ai`, a host
+> `deploy/_headers` already allows in `connect-src` for the database, so
+> **the Content-Security-Policy did not have to change** — and the browser
+> never learns which provider answered, which is what made swapping them a
+> change to one file.
+
+### The honest limits of the free tiers
+
+**Labelling is unaffected.** It is mechanical classification against a closed
+schema, fifteen trades a request, and an open model does it as well as a paid
+one. There is no reason to pay for this, now or later.
+
+**Ask gives something up, and it is the thing Ask is for.** A 70B open model is
+noticeably worse at refusing to find a pattern in nine trades — it will happily
+tell you your Tuesdays are stronger off three samples. The system prompt leans
+on this hard, in capitals, but treat confident claims about small slices with
+more suspicion than you would need to on a frontier model. **Check the trade
+count it quotes.** If it does not quote one, that is your answer about how much
+to trust it.
+
+**Groq allows 12,000 tokens a minute**, and one question sends your whole
+journal. So the journal has a size budget: `AI_JOURNAL_CHARS` in
+`deploy/index.html`, with `JOURNAL_BUDGET` in the function as the backstop. The
+summary and every group table are computed from **all** your trades and always
+go up whole — they are small. What gets trimmed is the per-trade lines, oldest
+first, and the prompt says how many were left out so the model does not answer
+as though it saw everything. Around 100 trades with notes fit; past that the
+totals stay right and the oldest detail drops off.
+
+The daily ceiling of 100,000 tokens works out at roughly **ten questions a day**
+on a full journal. The function's own `MAX_CALLS_PER_DAY` of 120 sits above
+that, so Groq's limit is the one you will meet first. Both messages say which
+limit you hit and that nothing was charged.
+
+### The caps this journal adds
+
+The function stops at **120 requests per user per day** (`MAX_CALLS_PER_DAY`)
+and refuses any origin but the live site and `localhost:8123`. The counter lives
+in the `ai_usage` table, which you may read and only the function may write — a
+browser that could update that row could reset its own quota. Today's count is
+shown in the gear and under the Ask box.
+
+> **If you move the site to a custom domain**, add it to `ORIGINS` in
+> `supabase/functions/ai/index.ts` and redeploy, alongside the Supabase redirect
+> URL change described at the bottom of this file. Otherwise every AI request
+> from the new address is refused.
+
+### Where the model's answers go
+
+Nowhere near `innerHTML` unescaped. A returned setup code or tag that is not in
+the known list is **dropped**, not escaped and shown — the same treatment
+`cleanTrade()` gives an import file, and for the same reason: these strings reach
+the page from somewhere other than a control you built. Ask's prose is escaped
+and its paragraphs rebuilt, so nothing that comes back is ever treated as markup.
+
+## Keys
+
+`deploy/index.html` holds the **publishable** key (`sb_publishable_…`). That is meant
+to be public and sits in page source by design; **row-level security is the only thing
+protecting your trades.** Never put the `sb_secret_…` key in this file.
+
+Nor any model-provider key — `CF_API_TOKEN`, `GROQ_API_KEY`, `ANTHROPIC_API_KEY`
+all live in Supabase's secret store, see above. `npx supabase secrets list` shows
+what is set without printing the values.
+
+## Known limits
+
+- **Free Supabase projects pause after a week of total inactivity.** Click *Restore*.
+- **Supabase sends at most 2 auth emails per hour.** Space out new devices.
+- **Free ceilings:** 500 MB database, 1 GB screenshots, 5 GB/month transfer.
+- **Needs a connection for first load on a new device.** A service worker would fix
+  that and make it installable on a phone.
+
+---
+
+## Changes, 20 Sep 2026 — the AI features
+
+**Two of them, both additive, both free, and both off until the function is
+deployed.** Labelling reads your notes into your setup codes and a fixed tag
+vocabulary; Ask answers questions about the journal. Everything about them is
+in *The AI features* above, including why the keys live in an edge function
+rather than in this page.
+
+**Labelling runs on Cloudflare Workers AI and Ask on Groq**, both on free tiers
+with no card — neither can bill you, they stop serving when the daily allowance
+is gone. The provider is a constant at the top of the function and the browser
+never learns which one answered, so swapping either is a change to one file.
+Read *The honest limits of the free tiers* before trusting a confident answer
+about a small slice of the journal.
+
+**Ask is the fourth tab**, not an overlay, so the conversation survives you
+going off to check a trade against it. Its transcript is kept for the session
+only and is never written to disk — it is a scratchpad over the journal, not
+part of it.
+
+The view is one centred column rather than the full width the tables use — a
+conversation is something to read, and on a wide monitor a full-width one is
+unreadable. Before you have asked anything there is nothing to scroll, so the
+whole group sits in the middle of the screen; the first answer anchors it back
+to the top and the transcript scrolls inside itself from then on. That state is
+`.askwrap.start`. **Do not call it `.empty`** — `.empty` is already a utility
+class in this stylesheet, and a `.askwrap.empty` quietly picked up its
+`text-align:center`, padding and top border.
+
+**The keyboard numbers moved up by one past the tabs.** `Alt 1`–`Alt 4` are now
+Trades / Calendar / Analytics / Ask, and **settings is `Alt 5`**. The branch that
+claims `1..VIEWS.length` runs first, so a fifth tab would silently swallow
+`Alt 5` the same way — the settings shortcut is written as `VIEWS.length + 1`
+rather than a literal, so it moves on its own. This is the same class of bug as
+the `Alt 5` crash fixed on 19 Sep.
+
+**Analytics has a *This week* range.** Sunday to Saturday, the same week the
+calendar draws a row for, and the week gold actually trades — it opens on the
+Sunday evening, which is why `Sunday reopen` is a category elsewhere in here.
+
+**Two columns were added to the log**, Setup and Tags, both filled by the
+labeller and both hideable from the column picker like any other.
+
+**The Day column names the day.** It used to read *Weekday* on four days out of
+five, which is not something you can compare or act on; it now reads Sunday,
+Monday, Tuesday and so on, and sorts into week order rather than into two
+buckets. Sunday keeps its amber, because it is still the reopen and Analytics
+still splits *Sunday reopen* against the rest.
+
+**`tools/publish.ps1` now also refuses an `sk-ant-` key**, next to the existing
+`sb_secret_` check.
+
+**`tools/serve.py` honours `$PORT`** when no port is given on the command line,
+so a tool that picks a free port can hand one over. `py tools/serve.py` still
+serves 8123 exactly as before.
+
+---
+
+## Changes, 19 Sep 2026 — Logos
+
+**Renamed to Logos.** Title, header, footer and export filenames. The IndexedDB is
+now `logos-journal`; `migrateOldDB()` copies the old `gc-asia-trade-journal` cache
+across once on first run and then deletes it, so a device that was signed out does
+not lose trades that never reached the database. Exports are written as format
+`logos-journal`, and `knownFormat()` still accepts the old `gc-asia-trade-journal`
+files, so every export you already have still imports.
+
+**Calendar**
+
+- The **Today** button is gone. It set the month to the current month, so it did
+  nothing at all whenever you were already looking at this month — which was almost
+  always.
+- **Clicking a day opens the day**, instead of throwing you to the Trades tab with a
+  filter on. `rangeModal()` shows the day's net, win/loss and average R, then one row
+  per trade with time, instrument, direction, outcome, notes, P&L and R. Clicking a
+  row opens the full trade viewer. *Show in the log* still does the old thing.
+- **Week rows are clickable too**, and open the whole week. They used to be clickable
+  only when that Saturday itself had trades, and then filtered to the Saturday — so
+  a row reading "Week 3 · $312 · 2 trades" could open an empty list.
+- `dayFilter` is a `{from, to, label}` range now rather than a single date.
+
+**The footer strip is gone.** The line under every view (*"Your trades live in your
+own database..."*) was removed along with its `footer{}` rule, so no empty bordered
+strip is left behind.
+
+**Data is no longer a tab.** It lives behind the gear in the header (or `Alt 4`),
+as an overlay. The tab bar is down to Trades / Calendar / Analytics.
+
+### Security
+
+- **Imports are rebuilt, not trusted.** `cleanTrade()` reconstructs every trade from
+  known fields with known shapes and drops the rest. Before this, a hostile export
+  file could set the internal `_dirty` flag (pushing rubbish into your database) or
+  carry a screenshot id like `../../someone-else` that became a storage path.
+- **Date and direction values are validated where they are formatted**, not trusted by
+  every caller. `fmtDate`/`fmtTime`/`fmtDateTime` refuse anything that is not exactly
+  the shape the app writes, and `dirPill()` only ever emits `long` or `short`. These
+  strings go straight into `innerHTML` in a dozen places, and a trade can arrive from
+  an import file or from the database rather than from the form. Ids that go into
+  attributes are escaped.
+- **`deploy/_headers` now carries a Content-Security-Policy**, plus `nosniff`,
+  `Permissions-Policy` and `Cross-Origin-Opener-Policy`. The policy still allows
+  inline script, because the whole app is one inline `<script>` — pinning a hash
+  would mean recomputing it on every edit. What it does buy is a locked-down
+  `connect-src` (only your Supabase project), `object-src 'none'`, `base-uri 'none'`,
+  `form-action 'none'` and `frame-ancestors 'none'`.
+- **`Alt 5` used to crash the page** — it indexed past the end of the views array.
+
+---
+
+## The old names, and why they stayed
+
+**Decided 19 Sep 2026: keep `gcjournal.pages.dev`.** Everything below is the working
+out, kept in case the decision is ever revisited.
+
+### The URL: `logos.pages.dev` cannot be had
+
+`*.pages.dev` subdomains are globally unique across **every** Cloudflare account,
+and `logos` already belongs to someone else — it resolves to `172.66.45.34`, while
+an unregistered subdomain does not resolve at all.
+
+Cloudflare's **Rename** button on a Pages project does not help either. Its own
+dialog says *"This will not impact any hostnames or deployments."* The `.pages.dev`
+hostname is fixed when the project is created, so renaming `gcjournal` would only
+change the dashboard label and leave the address bar alone.
+
+### The only route to a clean `logos`: a custom domain
+
+This account has **no domains** — none registered with Cloudflare, none added from
+elsewhere — so there was nothing to attach, and buying one was not worth it for a URL
+only one person ever reads.
+
+If that changes, once you own a domain (registered anywhere — Cloudflare, Namecheap, Porkbun, whoever):
+
+1. **Add the domain to Cloudflare** if it is not already there: Domains → Add domain,
+   then point the registrar's nameservers at the two Cloudflare gives you. Wait for
+   the zone to go Active. Skip this if you bought it through Cloudflare Registrar.
+2. **Attach it to the Pages project:** Workers & Pages → `gcjournal` → Custom domains
+   → *Set up a custom domain* → `logos.yourdomain.com`. With the zone in the same
+   account Cloudflare writes the CNAME itself and issues the certificate; give it a
+   few minutes.
+3. **Tell Supabase about it, before you start using it:** Authentication → URL
+   Configuration → Redirect URLs → add `https://logos.yourdomain.com`. Set **Site URL**
+   to the same value. Leave `https://gcjournal.pages.dev` in the list until you are
+   sure every device has moved over.
+4. **Update the desktop shortcut** `Logos.url` and the **Live at** line at the top of
+   this file.
+
+> **Never add a redirect URL for a domain you do not control.** An allowlisted auth
+> redirect pointing somewhere else can hand a sign-in token to whoever owns it. This
+> is why `https://logos.pages.dev` was added and then immediately removed on 19 Sep —
+> that domain is someone else's.
+
+> The new address is a **new browser origin**. IndexedDB and the Supabase session do
+> not cross origins, so every device is signed out once and needs a fresh magic link,
+> and Supabase only sends two per hour. The trades are safe: they re-download from the
+> database on sign-in. Move one device, confirm the trades come back, then do the rest.
+
+The `.pages.dev` URL keeps working alongside the custom domain, so there is no
+cut-over moment and nothing breaks while you migrate.
+
+### The other two names
+
+- **The Supabase project name** (`GC Asia Journal`) is cosmetic — a label in that
+  dashboard. The ref `tpjvwmnpvjfifoclvbcm` cannot change, and nothing in the app
+  reads the name.
+- **`MGC` / `GC`** in the `INSTR` table are the Micro Gold and Gold futures contract
+  symbols. They are not branding. Leave them alone.

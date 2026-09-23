@@ -1,0 +1,10 @@
+# Git history replaces these. publish.ps1 still writes backups/ locally.
+backups/
+# Build output - publish.ps1 rebuilds it from deploy/ every time.
+logos.zip
+
+# Never commit keys. They belong in Supabase's secret store (see SETUP.md).
+.env
+.env.*
+supabase/.temp/
+.claude/settings.local.json
