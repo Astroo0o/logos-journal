@@ -77,3 +77,9 @@ $$;
 -- Only the service key may move the counter.
 revoke all on function public.ai_usage_bump(uuid, date, integer, bigint, bigint) from public, anon, authenticated;
 grant execute on function public.ai_usage_bump(uuid, date, integer, bigint, bigint) to service_role;
+
+-- Tell the API layer about the new columns now, rather than whenever it next
+-- refreshes. Without this, sync can keep failing with "Could not find the
+-- 'ai_at' column of 'trades' in the schema cache" for a while after the
+-- columns exist.
+notify pgrst, 'reload schema';
