@@ -23,6 +23,8 @@ A private trading journal. One HTML file, your own database behind it.
 |---|---|
 | Colours, fonts, layout | `<style>` at the top |
 | P&L / R / RR maths | `calc()` |
+| Contract sizing from the stop | `autoContracts()`, `applyAutoSize()`; the risk is in settings |
+| Missed trades (kept out of stats) | `taken()`, `numbers()`; needs `supabase/migrations/20260929120000_missed.sql` |
 | Entry form and saving | `renderTrades()`, `saveTrade()` |
 | The read-only trade viewer | `viewTrade()` |
 | The summary strip above the form | `statStripHTML()` |
