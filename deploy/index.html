@@ -211,8 +211,6 @@ kbd{font-family:var(--mono);font-size:10.5px;padding:1px 5px;border:1px solid va
 .pill.setup{font-family:var(--mono);color:var(--text)}
 .pill.sun{color:var(--warn)}
 .pill.missed{color:var(--text-faint);font-style:italic}
-tbody tr.missed td{opacity:.55}
-tbody tr.missed:hover td{opacity:.85}
 .linkbtn{appearance:none;background:none;border:none;padding:0;font:inherit;color:var(--text-dim);text-decoration:underline;cursor:pointer}
 .linkbtn:hover{color:var(--text)}
 .pill.inst{font-family:var(--mono);letter-spacing:.01em;color:var(--text);font-weight:500}
@@ -573,9 +571,10 @@ td .tags{flex-wrap:nowrap}
   <div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5,26.5L16,5.5L27.5,26.5"/></svg></span>Logos <span>journal</span></div>
   <nav id="tabs" role="tablist">
     <button role="tab" aria-selected="true" data-t="trades">Trades<kbd>Alt 1</kbd></button>
-    <button role="tab" aria-selected="false" data-t="calendar">Calendar<kbd>Alt 2</kbd></button>
-    <button role="tab" aria-selected="false" data-t="analytics">Analytics<kbd>Alt 3</kbd></button>
-    <button role="tab" aria-selected="false" data-t="ask">Ask<kbd>Alt 4</kbd></button>
+    <button role="tab" aria-selected="false" data-t="missed">Missed<kbd>Alt 2</kbd></button>
+    <button role="tab" aria-selected="false" data-t="calendar">Calendar<kbd>Alt 3</kbd></button>
+    <button role="tab" aria-selected="false" data-t="analytics">Analytics<kbd>Alt 4</kbd></button>
+    <button role="tab" aria-selected="false" data-t="ask">Ask<kbd>Alt 5</kbd></button>
   </nav>
   <div class="sidefoot">
     <div class="clocks">
@@ -600,6 +599,7 @@ td .tags{flex-wrap:nowrap}
 
   <main>
     <section id="v-trades"></section>
+    <section id="v-missed" hidden></section>
     <section id="v-calendar" hidden></section>
     <section id="v-analytics" hidden></section>
     <section id="v-ask" hidden></section>
@@ -714,8 +714,10 @@ function sortedTrades(){ return Array.from(S.trades.values()).sort(function(a,b)
 /* A missed trade is one you saw and didn't take. It is logged like any other so
    you can see what it would have done, and kept out of every number that
    describes the trading you actually did — the stat strip, the log totals, the
-   calendar, Analytics and Ask all read taken() rather than sortedTrades(). */
+   calendar, Analytics and Ask all read taken() rather than sortedTrades().
+   They have a tab of their own, Missed, which reads missedTrades(). */
 function taken(){ return sortedTrades().filter(function(t){ return !t.missed; }); }
+function missedTrades(){ return sortedTrades().filter(function(t){ return t.missed; }); }
 /* Taken trades are #1, #2, …; missed ones are counted on their own as M1, M2, …
    so marking a trade missed never renumbers the ones you took. */
 function numbers(){ var m=new Map(), a=0, b=0; sortedTrades().forEach(function(t){ m.set(t.id, t.missed? "M"+(++b) : ++a); }); return m; }
@@ -869,14 +871,20 @@ document.addEventListener("click",function(e){ var img=e.target.closest("img[dat
 /* ======================================================================
    TRADES — paste a screenshot, fill a few fields, save. The table below is the log.
    ====================================================================== */
-var form=null, listSort={k:"dt",dir:-1}, dayFilter=null, logView="all";
+var form=null, listSort={k:"dt",dir:-1}, dayFilter=null;
+/* Trades and Missed are one entry form and one log, pointed at different
+   trades. `form` belongs to formTab, the log tab last on screen; the other
+   tab's half-typed form waits in `forms` until you go back to it. Only the tab
+   on screen is ever rendered, so the ids inside it are on the page once. */
+var formTab="trades", forms={};
+function isLogTab(t){ return t==="trades"||t==="missed"; }
 /* which log columns are switched off, and whether the picker is open */
 var colsOpen=false;
 function hiddenCols(){ return S.meta.hiddenCols || {}; }
 var LOCKED_COLS={num:1, dt:1};
 function blankForm(){
   var st=settings(), last=sortedTrades().slice(-1)[0];
-  return {id:null, dt:nowDt(), instrument:(last&&last.instrument)||st.instrument, setup:null, direction:null, missed:false,
+  return {id:null, dt:nowDt(), instrument:(last&&last.instrument)||st.instrument, setup:null, direction:null, missed:formTab==="missed",
           entry:null, stop:null, target:null, exit:null, contracts:(last&&isNum(last.contracts)?last.contracts:st.contracts), ctrAuto:true, pnlOverride:null, notes:"", shots:[], removed:[], dirty:false};
 }
 /* an existing trade keeps the size it was logged with until you ask for auto again */
@@ -902,9 +910,10 @@ function numIn(k, label, o){
 /* the notes box grows with what you type, so long notes stay readable without scrolling inside it */
 function autoGrow(el){ if(!el) return; el.style.height="auto"; el.style.height=Math.max(104, Math.min(360, el.scrollHeight+4))+"px"; }
 /* The headline numbers, so opening the journal tells you where you stand
-   without a trip to Analytics. Always all-time, never the day filter. */
-function statStripHTML(){
-  var all=taken().map(function(t){ return calc(t); }).filter(function(c){ return isNum(c.pnl); });
+   without a trip to Analytics. Always all-time, never the day filter. On the
+   Missed tab they are the same four numbers for the trades you passed on. */
+function statStripHTML(mt){
+  var all=(mt? missedTrades() : taken()).map(function(t){ return calc(t); }).filter(function(c){ return isNum(c.pnl); });
   if(!all.length) return "";
   var net=0, w=0, l=0, rs=[], mo=localIso(new Date()).slice(0,7), mNet=0, mN=0;
   all.forEach(function(c){
@@ -917,25 +926,36 @@ function statStripHTML(){
   function st(label,val,d,note){
     return '<div class="stat '+d+'"><div class="sl">'+label+'</div><div class="sv '+(d==="up"?"go":d==="down"?"bad":"")+'">'+val+'</div><div class="sn">'+note+'</div></div>';
   }
+  function cnt(n){ return n+(mt? " missed" : " trade"+(n===1?"":"s")); }
   return '<div class="statstrip">'+
-    st("Net P&amp;L", fmtUSD(net,true), dir(net), all.length+" trade"+(all.length===1?"":"s"))+
+    st(mt?"Would have made":"Net P&amp;L", fmtUSD(net,true), dir(net), cnt(all.length))+
     st("Win rate", wr==null?"—":wr+"%", "", w+" win · "+l+" loss")+
     st("Average R", fmtR(avgR), dir(avgR), "n = "+rs.length)+
-    st("This month", fmtUSD(mNet,true), dir(mNet), mN+" trade"+(mN===1?"":"s"))+
+    st("This month", fmtUSD(mNet,true), dir(mNet), cnt(mN))+
   '</div>';
 }
 function renderTrades(){
+  if(!isLogTab(curTab)) return;   /* showTab renders it on the way in */
   if(!form) form=blankForm();
-  var N=numbers(), editing=!!form.id, c=calc(form);
-  var h=statStripHTML()+'<div class="panel"><div class="entryhead"><h3>'+(editing?"Edit trade #"+N.get(form.id):form.missed?"New missed trade":"New trade")+'</h3>'+
-        '<span class="tiny faint">'+(form.missed?"Logged for the record, left out of every stat. Exit is optional.":editing?"Change anything, then save.":"Paste the screenshot, fill the numbers, save. <kbd>Ctrl</kbd> <kbd>Enter</kbd> saves.")+'</span><span class="spacer"></span>'+
+  var mt=curTab==="missed", host=$("#v-"+curTab), N=numbers(), editing=!!form.id, c=calc(form);
+  /* a trade's category differs from its tab only after the "Logged as" switch
+     below is flipped while editing it — saving then moves it to the other tab */
+  var moving=editing && !!form.missed!==mt;
+  var title=editing? (mt?"Edit missed trade #":"Edit trade #")+N.get(form.id) : mt? "New missed trade" : "New trade";
+  var sub=moving? (form.missed? "Saving moves it to Missed, out of your stats." : "Saving moves it to Trades, into your stats.")
+        : editing? "Change anything, then save."
+        : mt? "A trade you saw and didn't take. It stays out of your stats, and the exit can wait."
+        : "Paste the screenshot, fill the numbers, save. <kbd>Ctrl</kbd> <kbd>Enter</kbd> saves.";
+  var h=statStripHTML(mt)+'<div class="panel"><div class="entryhead"><h3>'+title+'</h3>'+
+        '<span class="tiny faint">'+sub+'</span><span class="spacer"></span>'+
         (editing?'<button class="btn" data-a="cancel">Cancel</button>':'')+'</div>';
   h+='<div class="entry"><div class="paste'+(form.shots.length>1?" many":"")+'" id="pasteZone" tabindex="0" aria-label="Screenshot: paste with Ctrl+V, drop an image, or click to choose">'+shotsInner()+'<input type="file" id="fileIn" accept="image/*" multiple hidden></div><div>';
   h+='<div class="fgrid">'+
      '<div class="f"><label for="in-dt">Date &amp; time</label><input class="dt" type="datetime-local" id="in-dt" data-f="dt" value="'+esc(form.dt||"")+'"></div>'+
      '<div class="f"><label for="in-instrument">Instrument</label><select id="in-instrument" data-f="instrument">'+Object.keys(INSTR).map(function(k){ return '<option'+(form.instrument===k?" selected":"")+'>'+k+'</option>'; }).join("")+'</select></div>'+
      '<div class="f"><span class="lbl">Direction</span><div class="seg" role="group" aria-label="Direction" id="dirSeg"><button type="button" data-v="long" aria-pressed="'+(form.direction==="long")+'">Long</button><button type="button" data-v="short" aria-pressed="'+(form.direction==="short")+'">Short</button></div></div>'+
-     '<div class="f"><span class="lbl">Trade</span><div class="seg" role="group" aria-label="Taken or missed" id="missSeg"><button type="button" data-k="taken" aria-pressed="'+!form.missed+'">Taken</button><button type="button" data-k="missed" aria-pressed="'+!!form.missed+'" title="A trade you saw but didn\'t take. Logged, but left out of every stat.">Missed</button></div></div>'+
+     /* only while editing: a trade logged on the wrong tab is moved from here */
+     (editing? '<div class="f"><span class="lbl">Logged as</span><div class="seg" role="group" aria-label="Taken or missed" id="missSeg"><button type="button" data-k="taken" aria-pressed="'+!form.missed+'">Taken</button><button type="button" data-k="missed" aria-pressed="'+!!form.missed+'" title="A trade you saw but didn\'t take. Kept out of every stat.">Missed</button></div></div>' : '')+
      '</div><div class="fgrid">'+
      numIn("entry","Entry")+numIn("stop","Stop loss")+numIn("target","Target")+numIn("exit","Exit")+
      numIn("contracts",ctrLabel(),{s:1,int:1})+
@@ -943,11 +963,13 @@ function renderTrades(){
      '</div><div class="fgrid"><div class="f" style="flex:1"><label for="in-notes">Notes <span class="opt">optional</span></label><textarea id="in-notes" data-f="notes" rows="4" placeholder="What you saw, what you\'d do differently">'+esc(form.notes)+'</textarea></div></div>';
   h+='<div class="results" id="results">'+resultsInner(c)+'<span class="spacer"></span><span class="formmsg" id="formMsg"></span>'+
      (editing?'<button class="btn danger" data-a="delete">Delete</button>':'<button class="btn" data-a="clear">Clear</button>')+
-     '<button class="btn primary" data-a="save">'+(editing?"Save changes":form.missed?"Save missed trade":"Save trade")+'</button></div>';
+     '<button class="btn primary" data-a="save">'+(moving?(form.missed?"Move to Missed":"Move to Trades"):editing?"Save changes":mt?"Save missed trade":"Save trade")+'</button></div>';
   h+='</div></div></div>';
-  h+=listHTML(N);
-  $("#v-trades").innerHTML=h;
-  hydrate($("#v-trades"));
+  h+=listHTML(N, mt);
+  /* the other log tab is emptied, not just hidden, so no id here is on the page twice */
+  $("#v-"+(mt?"trades":"missed")).innerHTML="";
+  host.innerHTML=h;
+  hydrate(host);
   autoGrow($("#in-notes"));
   refreshExportChip();
 }
@@ -976,8 +998,8 @@ function refreshResults(){
 /* ---------- the log table ---------- */
 function pillOutcome(c){ return c.outcome? '<span class="pill '+c.outcome+'">'+(c.outcome==="win"?"Win":c.outcome==="loss"?"Loss":"Breakeven")+'</span>' : '<span class="faint">—</span>'; }
 var COLS=[
-  /* missed trades (M1, M2, …) sort after the taken ones */
-  ["num","#",1,function(t,c,N){ var v=N.get(t.id); return typeof v==="number"? v : 1e6+parseInt(String(v).slice(1),10); },function(t,c,N){return N.get(t.id);}],
+  /* missed trades are M1, M2, … and sort by the number after the M */
+  ["num","#",1,function(t,c,N){ var v=N.get(t.id); return typeof v==="number"? v : parseInt(String(v).slice(1),10); },function(t,c,N){return N.get(t.id);}],
   ["dt","Date",0,function(t){return t.dt;},function(t){ return fmtDate((t.dt||"").slice(0,10))+'<span class="dtl">'+fmtTime(t.dt)+'</span>'; }],
   /* The day it was on, not a category. This used to read "Weekday" on four days
      out of five, which told you nothing you could act on; the day itself sorts
@@ -993,7 +1015,7 @@ var COLS=[
   /* one tag and a count, never the whole list: a cell that wraps to two lines
      makes that row taller than its neighbours and the log stops scanning */
   ["tags","Tags",0,function(t){return (t.aiTags||[]).length;},function(t){return tagPills(t.aiTags,1)||'<span class="faint">—</span>';}],
-  ["outcome","Outcome",0,function(t,c){return (t.missed?"~":"")+(c.outcome||"");},function(t,c){return (t.missed?'<span class="pill missed">Missed</span> ':'')+(t.missed&&!c.outcome?'':pillOutcome(c));}],
+  ["outcome","Outcome",0,function(t,c){return c.outcome||"";},function(t,c){return pillOutcome(c);}],
   ["pnl","P&L $",1,function(t,c){return c.pnl;},function(t,c){return '<span class="'+(c.pnl>0.004?"go":c.pnl<-0.004?"bad":"")+'">'+fmtUSD(c.pnl)+'</span>';}],
   ["rr","RR",1,function(t,c){return c.plannedRR;},function(t,c){return isNum(c.plannedRR)?c.plannedRR.toFixed(2):"—";}],
   ["r","R",1,function(t,c){return c.R;},function(t,c){return fmtR(c.R);}],
@@ -1015,26 +1037,21 @@ function colPickHTML(){
       return '<label class="'+(lock?"lock":"")+'"><input type="checkbox" data-col="'+c[0]+'"'+(hc[c[0]]?"":" checked")+(lock?" disabled":"")+'>'+c[1]+'</label>'; }).join("")+
     '</div></div></div>';
 }
-function listHTML(N){
-  var rows=sortedTrades(), nMissed=rows.filter(function(t){ return t.missed; }).length;
-  if(dayFilter) rows=rows.filter(function(t){ var d=t.dt&&t.dt.slice(0,10); return d && d>=dayFilter.from && d<=dayFilter.to; });
-  if(logView==="taken") rows=rows.filter(function(t){ return !t.missed; });
-  else if(logView==="missed") rows=rows.filter(function(t){ return t.missed; });
+function listHTML(N, mt){
+  var rows= mt? missedTrades() : taken();
+  /* the day filter comes from the calendar, which only ever shows taken trades */
+  var fl=!!dayFilter && !mt;
+  if(fl) rows=rows.filter(function(t){ var d=t.dt&&t.dt.slice(0,10); return d && d>=dayFilter.from && d<=dayFilter.to; });
   var hc=hiddenCols(), cols=COLS.filter(function(c){ return !hc[c[0]]; });
   var col=COLS.filter(function(c){return c[0]===listSort.k;})[0]||COLS[1];
   rows.sort(function(a,b){ var p=col[3](a,calc(a),N), q=col[3](b,calc(b),N); if(p==null&&q==null) return 0; if(p==null) return 1; if(q==null) return -1; return (p<q?-1:p>q?1:0)*listSort.dir; });
-  /* the totals are the trades you took; missed ones get a line of their own */
-  var net=0, w=0, l=0, nt=0, mNet=0, mN=0;
-  rows.forEach(function(t){ var c=calc(t); if(t.missed){ mN++; if(isNum(c.pnl)) mNet+=c.pnl; return; } nt++; if(isNum(c.pnl)) net+=c.pnl; if(c.outcome==="win") w++; if(c.outcome==="loss") l++; });
-  var h='<div class="listhead"><h3>Trade log</h3>'+(dayFilter?'<span class="pill setup">'+esc(dayFilter.label)+'</span><button class="btn sm" data-a="unfilter">Show all</button>':'')+
-        '<span class="sum">'+(logView!=="missed"? '<b>'+nt+'</b> trade'+(nt===1?"":"s")+' · net <b class="'+(net>0.004?"go":net<-0.004?"bad":"")+'">'+fmtUSD(net,true)+'</b>'+(w+l?' · <b>'+w+'</b> win · <b>'+l+'</b> loss':'') : '')+
-        (mN? (logView!=="missed"?' · ':'')+'<b>'+mN+'</b> missed, would have made <b class="'+(mNet>0.004?"go":mNet<-0.004?"bad":"")+'">'+fmtUSD(mNet,true)+'</b>' : '')+'</span>'+
-        '<span class="spacer"></span>'+
-        (nMissed||logView!=="all"? '<div class="seg" role="group" aria-label="Show" id="logSeg">'+[["all","All"],["taken","Taken"],["missed","Missed"]].map(function(o){ return '<button type="button" data-lv="'+o[0]+'" aria-pressed="'+(logView===o[0])+'">'+o[1]+'</button>'; }).join("")+'</div>' : '')+
-        (rows.length?colPickHTML():"")+'</div>';
-  if(!rows.length) return h+'<div class="empty">'+(logView==="missed"?"No missed trades"+(dayFilter?" in this range.":" logged. Switch a new trade to Missed to log one."):dayFilter?"No trades in this range.":"No trades yet. Paste a screenshot above to log the first one.")+'</div>';
+  var net=0, w=0, l=0; rows.forEach(function(t){ var c=calc(t); if(isNum(c.pnl)) net+=c.pnl; if(c.outcome==="win") w++; if(c.outcome==="loss") l++; });
+  var h='<div class="listhead"><h3>'+(mt?"Missed trades":"Trade log")+'</h3>'+(fl?'<span class="pill setup">'+esc(dayFilter.label)+'</span><button class="btn sm" data-a="unfilter">Show all</button>':'')+
+        '<span class="sum"><b>'+rows.length+'</b> '+(mt?"missed":"trade"+(rows.length===1?"":"s"))+' · '+(mt?"would have made":"net")+' <b class="'+(net>0.004?"go":net<-0.004?"bad":"")+'">'+fmtUSD(net,true)+'</b>'+(w+l?' · <b>'+w+'</b> win · <b>'+l+'</b> loss':'')+'</span>'+
+        '<span class="spacer"></span>'+(rows.length?colPickHTML():"")+'</div>';
+  if(!rows.length) return h+'<div class="empty">'+(mt?"No missed trades yet. When you pass on a setup, log it above to see what it would have done.":fl?"No trades in this range.":"No trades yet. Paste a screenshot above to log the first one.")+'</div>';
   h+='<div class="tablewrap"><table><thead><tr>'+cols.map(function(c){ return '<th'+(c[3]?' class="sortable'+(c[2]?" n":"")+'" data-sort="'+c[0]+'"':'')+(listSort.k===c[0]?' aria-sort="'+(listSort.dir>0?"ascending":"descending")+'"':'')+'>'+c[1]+'</th>'; }).join("")+'</tr></thead><tbody>';
-  rows.forEach(function(t){ var c=calc(t); h+='<tr class="click'+(form&&form.id===t.id?" editing":"")+(t.missed?" missed":"")+'"'+(c.outcome?' data-o="'+c.outcome+'"':'')+' data-id="'+esc(t.id)+'" tabindex="0">'+cols.map(function(k){ return '<td class="'+(k[2]?"n":"")+(k[0]==="notes"?" notes":"")+'"'+(k[0]==="notes"&&t.notes?' title="'+esc(t.notes)+'"':"")+'>'+k[4](t,c,N)+'</td>'; }).join("")+'</tr>'; });
+  rows.forEach(function(t){ var c=calc(t); h+='<tr class="click'+(form&&form.id===t.id?" editing":"")+'"'+(c.outcome?' data-o="'+c.outcome+'"':'')+' data-id="'+esc(t.id)+'" tabindex="0">'+cols.map(function(k){ return '<td class="'+(k[2]?"n":"")+(k[0]==="notes"?" notes":"")+'"'+(k[0]==="notes"&&t.notes?' title="'+esc(t.notes)+'"':"")+'>'+k[4](t,c,N)+'</td>'; }).join("")+'</tr>'; });
   return h+'</tbody></table></div>';
 }
 
@@ -1076,7 +1093,8 @@ function saveTrade(){
     if(cloudOn()) syncNow();
     fresh.forEach(function(s){ urlCache.set(s.id, s.url); });
     S.trades.set(t.id,t); var n=numbers().get(t.id);
-    form=blankForm(); renderTrades(); toast((existing?"Trade #"+n+" updated":t.missed?"Missed trade #"+n+" logged":"Trade #"+n+" saved")+" · "+fmtUSD(calc(t).pnl,true));
+    var moved=!!existing && !!existing.missed!==t.missed;
+    form=blankForm(); renderTrades(); toast((moved?"Moved to "+(t.missed?"Missed":"Trades")+" as #"+n : existing?"Trade #"+n+" updated" : t.missed?"Missed trade #"+n+" logged" : "Trade #"+n+" saved")+" · "+fmtUSD(calc(t).pnl,true));
     $("#pasteZone").focus();
   }).catch(function(){});
 }
@@ -1092,7 +1110,11 @@ function deleteTrade(id){
     }, "The deletion").then(function(){
       if(cloudOn()) syncNow();
       S.trades.delete(t.id); S.meta.deletedSinceExport=(S.meta.deletedSinceExport||0)+1; saveMeta("deletedSinceExport", S.meta.deletedSinceExport);
-      form=blankForm(); renderTrades(); toast("Trade #"+n+" deleted.");
+      /* only a form that was editing this trade is cleared: deleting from a
+         pop-up leaves whatever you were typing alone */
+      if(form && form.id===t.id) form=null;
+      Object.keys(forms).forEach(function(k){ if(forms[k] && forms[k].id===t.id) forms[k]=null; });
+      renderCurrent(); toast("Trade #"+n+" deleted.");
     }).catch(function(){});
   });
 }
@@ -1112,10 +1134,14 @@ function imagesFrom(dt){
   if(!out.length && dt.items) for(var j=0;j<dt.items.length;j++){ var it=dt.items[j]; if(it.kind==="file"&&/^image\//.test(it.type)){ var f=it.getAsFile(); if(f) out.push(f); } }
   return out;
 }
+/* A trade is edited on its own tab, a missed one on Missed, so the form it
+   lands in — and the one that may be holding unsaved typing — is that tab's.
+   It also brings you to that tab when Edit is pressed from the calendar. */
 function editTrade(id){
   var t=S.trades.get(id); if(!t) return;
-  var go=function(){ form=formFromTrade(t); renderTrades(); window.scrollTo({top:0,behavior:"instant"}); var el=$("#in-exit"); if(el) el.focus({preventScroll:true}); };
-  if(form && form.dirty && form.id!==id) confirmBox("Discard the trade you're entering?", "It hasn't been saved.", "Discard").then(function(ok){ if(ok) go(); }); else go();
+  var tab=t.missed?"missed":"trades", cur= tab===formTab? form : forms[tab];
+  var go=function(){ if(curTab!==tab) showTab(tab); form=formFromTrade(t); renderTrades(); window.scrollTo({top:0,behavior:"instant"}); var el=$("#in-exit"); if(el) el.focus({preventScroll:true}); };
+  if(cur && cur.dirty && cur.id!==id) confirmBox("Discard the trade you're entering?", "It hasn't been saved.", "Discard").then(function(ok){ if(ok) go(); }); else go();
 }
 /* Clicking a logged trade opens this: everything about it, read-only, with the
    two things you actually want from there — edit it, or get rid of it. The entry
@@ -1154,7 +1180,8 @@ function viewTrade(id){
   var cb=$('[data-v="close"]',m); if(cb) cb.focus();
 }
 function bindTrades(){
-  var v=$("#v-trades");
+  /* both log tabs carry the same form and table, so they get the same handlers */
+  ["#v-trades","#v-missed"].forEach(function(sel){ var v=$(sel);
   v.addEventListener("input", onFormInput);
   v.addEventListener("change", function(e){
     if(e.target.id==="fileIn"){ addShots(Array.prototype.slice.call(e.target.files)); e.target.value=""; return; }
@@ -1165,7 +1192,6 @@ function bindTrades(){
   v.addEventListener("click", function(e){
     var rm=e.target.closest("[data-rm]"); if(rm){ e.stopPropagation(); var s=form.shots.splice(+rm.dataset.rm,1)[0]; if(s && !s.blob) form.removed.push(s.id); form.dirty=true; var z=$("#pasteZone"), fi=$("#fileIn"); z.className="paste"+(form.shots.length>1?" many":""); z.innerHTML=shotsInner(); z.appendChild(fi); hydrate(z); return; }
     var ms=e.target.closest("#missSeg button"); if(ms){ form.missed=ms.dataset.k==="missed"; form.dirty=true; renderTrades(); return; }
-    var lv=e.target.closest("#logSeg button"); if(lv){ logView=lv.dataset.lv; renderTrades(); return; }
     var dir=e.target.closest("#dirSeg button"); if(dir){ form.direction=dir.dataset.v; form.dirty=true; $$("#dirSeg button").forEach(function(b){ b.setAttribute("aria-pressed", b===dir); }); refreshResults(); return; }
     var a=e.target.closest("[data-a]");
     if(a){ var act=a.dataset.a;
@@ -1189,13 +1215,14 @@ function bindTrades(){
   v.addEventListener("dragover", function(e){ var z=e.target.closest("#pasteZone"); if(z){ e.preventDefault(); z.classList.add("over"); } });
   v.addEventListener("dragleave", function(e){ var z=e.target.closest("#pasteZone"); if(z) z.classList.remove("over"); });
   v.addEventListener("drop", function(e){ var z=e.target.closest("#pasteZone"); if(!z) return; e.preventDefault(); z.classList.remove("over"); addShots(imagesFrom(e.dataTransfer)); });
+  });
   document.addEventListener("click", function(e){
     if(!colsOpen) return;
     if(e.target.closest && e.target.closest(".colpick")) return;
-    colsOpen=false; if(curTab==="trades") renderTrades();
+    colsOpen=false; if(isLogTab(curTab)) renderTrades();
   });
   document.addEventListener("paste", function(e){
-    if($("#v-trades").hidden || document.querySelector(".modal")) return;
+    if(!isLogTab(curTab) || document.querySelector(".modal")) return;
     var files=imagesFrom(e.clipboardData); if(!files.length) return;   /* text pastes go through untouched */
     e.preventDefault(); addShots(files);
   });
@@ -1293,7 +1320,7 @@ function rangeModal(fromIso, toIso, heading){
     if(open){ var id=open.getAttribute("data-dm-open"); m.close(); viewTrade(id); return; }
     var b=e.target.closest("[data-dm]"); if(!b) return;
     m.close();
-    if(b.dataset.dm==="log"){ dayFilter={from:fromIso, to:toIso, label:heading}; logView="taken"; showTab("trades"); }
+    if(b.dataset.dm==="log"){ dayFilter={from:fromIso, to:toIso, label:heading}; showTab("trades"); }
   });
   var cb=$('.btn.primary[data-dm="close"]',m); if(cb) cb.focus();
 }
@@ -1711,7 +1738,7 @@ function doReset(){
       else ts.clear();
     }, "The reset").then(function(){
       if(cloudOn()) syncNow();
-      S.trades=new Map(); urlCache.forEach(function(u){ URL.revokeObjectURL(u); }); urlCache.clear(); form=null; renderCurrent(); refreshExportChip();
+      S.trades=new Map(); urlCache.forEach(function(u){ URL.revokeObjectURL(u); }); urlCache.clear(); form=null; forms={}; renderCurrent(); refreshExportChip();
       toast(cloudOn()? "Deleted everywhere." : "Everything deleted.");
     }).catch(function(){}); });
 }
@@ -2282,19 +2309,24 @@ function bindAsk(){
 /* ======================================================================
    BOOT
    ====================================================================== */
-var curTab="trades", VIEWS=["trades","calendar","analytics"].concat(AI_ON? ["ask"] : []);
+var curTab="trades", VIEWS=["trades","missed","calendar","analytics"].concat(AI_ON? ["ask"] : []);
 /* Settings is Alt one-past-the-tabs, so its hint follows the tab count. */
 if(!AI_ON){ var askTab=$('#tabs [data-t="ask"]'); if(askTab) askTab.remove(); }
+/* the Alt numbers in the sidebar come from VIEWS, so adding a tab can't leave a stale one */
+$$("#tabs button").forEach(function(b){ var k=$("kbd",b), i=VIEWS.indexOf(b.dataset.t); if(k && i>=0) k.textContent="Alt "+(i+1); });
 $("#settingsBtn").title="Settings — Alt "+(VIEWS.length+1);
+var TITLES={missed:"Missed trades"};
 function showTab(t){
+  /* going between the two log tabs swaps their forms, so each keeps its own */
+  if(isLogTab(t) && t!==formTab){ forms[formTab]=form; form=forms[t]||null; forms[t]=null; formTab=t; }
   curTab=t; $$("#tabs button").forEach(function(b){ b.setAttribute("aria-selected", b.dataset.t===t?"true":"false"); });
-  $("#viewTitle").textContent = t.charAt(0).toUpperCase()+t.slice(1);
+  $("#viewTitle").textContent = TITLES[t] || t.charAt(0).toUpperCase()+t.slice(1);
   VIEWS.forEach(function(v){ $("#v-"+v).hidden=(v!==t); }); renderCurrent(); window.scrollTo({top:0,behavior:"instant"});
   /* the count under the box is worth having before you spend more, not after */
   if(t==="ask") aiUsage().then(function(n){ if(n!=null && curTab==="ask") renderAsk(); });
 }
 function renderCurrent(){
-  if(curTab==="trades") renderTrades();
+  if(isLogTab(curTab)) renderTrades();
   else if(curTab==="calendar") renderCalendar();
   else if(curTab==="ask") renderAsk();
   else renderAnalytics();
@@ -2309,15 +2341,15 @@ document.addEventListener("keydown",function(e){
     /* one past the tabs, and it has to stay one past them: the branch above
        claims 1..VIEWS.length, so a new tab silently swallows this number */
     if(n===VIEWS.length+1){ e.preventDefault(); openSettings(); return; }
-    if(e.key.toLowerCase()==="n"){ e.preventDefault(); if(curTab!=="trades") showTab("trades"); if(form&&form.id){ form=blankForm(); renderTrades(); } $("#pasteZone").focus(); return; } }
-  if((e.ctrlKey||e.metaKey)&&e.key==="Enter"&&curTab==="trades"){ e.preventDefault(); saveTrade(); return; }
-  if(e.key==="Escape"&&curTab==="trades"&&form&&form.id){ form=blankForm(); renderTrades(); }
+    if(e.key.toLowerCase()==="n"){ e.preventDefault(); if(!isLogTab(curTab)) showTab("trades"); if(form&&form.id){ form=blankForm(); renderTrades(); } $("#pasteZone").focus(); return; } }
+  if((e.ctrlKey||e.metaKey)&&e.key==="Enter"&&isLogTab(curTab)){ e.preventDefault(); saveTrade(); return; }
+  if(e.key==="Escape"&&isLogTab(curTab)&&form&&form.id){ form=blankForm(); renderTrades(); }
 });
 $("#tabs").addEventListener("click",function(e){ var b=e.target.closest("button"); if(b){ if(b.dataset.t!=="trades") dayFilter=null; showTab(b.dataset.t); } });
 $("#exportChip").addEventListener("click", openSettings);
 $("#settingsBtn").addEventListener("click", openSettings);
 $("#syncChip").addEventListener("click",function(){ if(!session) showSignIn(); else syncNow(); });
-window.addEventListener("beforeunload",function(e){ if(form&&form.dirty){ e.preventDefault(); e.returnValue=""; } });
+window.addEventListener("beforeunload",function(e){ if((form&&form.dirty) || Object.keys(forms).some(function(k){ return forms[k]&&forms[k].dirty; })){ e.preventDefault(); e.returnValue=""; } });
 tickClock(); setInterval(tickClock,1000);
 openDB().then(migrateOldDB).then(function(){ return Promise.all([getAll("trades"),getAll("meta")]); }).then(function(r){
   r[0].forEach(function(t){ if(!t.deleted) S.trades.set(t.id,t); }); r[1].forEach(function(m){ S.meta[m.key]=m.value; });

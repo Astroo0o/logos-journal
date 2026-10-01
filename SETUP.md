@@ -24,8 +24,9 @@ A private trading journal. One HTML file, your own database behind it.
 | Colours, fonts, layout | `<style>` at the top |
 | P&L / R / RR maths | `calc()` |
 | Contract sizing from the stop | `autoContracts()`, `applyAutoSize()`; the risk is in settings |
-| Missed trades (kept out of stats) | `taken()`, `numbers()`; needs `supabase/migrations/20260929120000_missed.sql` |
-| Entry form and saving | `renderTrades()`, `saveTrade()` |
+| Missed trades (kept out of stats) | `taken()`, `missedTrades()`, `numbers()`; needs `supabase/migrations/20260929120000_missed.sql` |
+| Entry form and saving | `renderTrades()`, `saveTrade()` — the Missed tab is the same form and log, switched on `curTab` |
+| Sidebar tabs and their `Alt` numbers | `VIEWS`, `showTab()`; the numbers are generated from `VIEWS` |
 | The read-only trade viewer | `viewTrade()` |
 | The summary strip above the form | `statStripHTML()` |
 | The log table columns | the `COLS` array |
@@ -115,7 +116,7 @@ It never writes a label the notes don't support, and a trade with no notes is
 never even sent. Rewrite a trade's notes and its labels are dropped until you
 label it again; correct a price and they stay.
 
-**Ask** is the fourth tab (`Alt 4`) and answers questions about the journal.
+**Ask** is the last tab (`Alt 5`) and answers questions about the journal.
 The whole journal goes up with the question — a block of exactly-computed totals
 first, then one line per trade and its notes — and the answer is drawn only from
 that. It is told to give sample sizes and to say when a slice is too small to
@@ -249,6 +250,42 @@ what is set without printing the values.
 - **Free ceilings:** 500 MB database, 1 GB screenshots, 5 GB/month transfer.
 - **Needs a connection for first load on a new device.** A service worker would fix
   that and make it installable on a phone.
+
+---
+
+## Changes, 30 Sep 2026 — missed trades and position sizing
+
+**Missed trades have their own tab**, `Alt 2`, between Trades and Calendar. It
+is the same entry form and the same log, pointed at the trades you saw and
+didn't take: they are numbered on their own (`M1`, `M2`, …), the strip above
+the form reads *Would have made*, and the exit is optional because the trade
+may not have played out when you log it. Nothing on the Missed tab reaches
+any other number — the Trades stats, the calendar, Analytics and Ask all read
+`taken()`. Analytics has one table that sets the two side by side.
+
+Each of the two tabs keeps its own half-typed trade. Editing an existing trade
+shows a *Logged as* switch, which is how a trade logged on the wrong tab is
+moved; saving it says where it went.
+
+**This needs the `missed` column.** `supabase/migrations/20260929120000_missed.sql`,
+run before publishing a page that writes it — `toRow()` sends every field, so an
+upsert naming a column the table lacks fails and sync stops.
+
+**Contracts can be sized from the stop.** Settings → *Risk per trade $*. With
+it set, entry and stop fill in contracts, rounded down so the trade never risks
+more than the setting, and never fewer than one. Typing a size yourself turns it
+off for that trade; the *auto* link next to Contracts turns it back on. The
+results row shows the dollar risk, red when it is over the setting.
+
+**The keyboard numbers moved.** Trades `Alt 1`, Missed `Alt 2`, Calendar
+`Alt 3`, Analytics `Alt 4`, settings `Alt 5` (`Alt 6` with Ask on). The `Alt`
+labels in the sidebar are now written from `VIEWS` at boot rather than typed
+into the markup, so the next tab cannot leave a stale one.
+
+**Two fixes on the way.** *Edit* in a calendar pop-up now takes you to the
+trade's tab — it used to fill in the form on a tab you couldn't see. *Delete*
+in a pop-up no longer throws away a trade you were halfway through typing, and
+the calendar redraws without the deleted trade.
 
 ---
 
