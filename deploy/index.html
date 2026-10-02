@@ -630,7 +630,7 @@ var FIXED_DIR = {P1:"long",P2:"long",P3:"short",P4:"short",b1:"short",b2:"short"
    is in supabase/functions/ai/index.ts; the two have to change together. */
 var AI_TAGS = ["followed-plan","moved-stop","no-stop","chased-entry","late-entry","early-exit","held-past-target","oversized","revenge","overtrading","hesitated","plan-deviation","news-risk","tired"];
 function tagLabel(t){ return String(t||"").replace(/-/g," ").replace(/^./,function(c){return c.toUpperCase();}); }
-var DEFAULTS = {instrument:"MGC", contracts:1, playbook:"", riskUsd:null};
+var DEFAULTS = {instrument:"MGC", contracts:1, playbook:"", riskUsd:null, beR:0.2};
 
 function $(s,r){ return (r||document).querySelector(s); }
 function $$(s,r){ return Array.prototype.slice.call((r||document).querySelectorAll(s)); }
@@ -695,7 +695,13 @@ function calc(t){
   o.calcPnl = sg&&isNum(t.entry)&&isNum(t.exit)&&ctr? sg*(t.exit-t.entry)*I.pv*ctr : null;
   o.pnl = isNum(t.pnlOverride)? t.pnlOverride : o.calcPnl;
   o.R = sg&&risk&&isNum(t.entry)&&isNum(t.exit)? sg*(t.exit-t.entry)/risk : (isNum(o.pnl)&&risk&&ctr? o.pnl/(risk*I.pv*ctr) : null);
-  o.outcome = !isNum(o.pnl)? null : o.pnl>0.004? "win" : o.pnl<-0.004? "loss" : "be";
+  /* A scratch that nets a few ticks either way is a breakeven, not a win or a
+     loss — so anything within the breakeven band (in R, set in settings) says
+     so. Without a stop there is no R, and only an exact zero is breakeven. */
+  var be=settings().beR;
+  o.outcome = !isNum(o.pnl)? null
+            : isNum(o.R)&&isNum(be)&&be>0&&Math.abs(o.R)<=be+1e-9? "be"
+            : o.pnl>0.004? "win" : o.pnl<-0.004? "loss" : "be";
   o.riskUsd = risk&&ctr? risk*I.pv*ctr : null;
   o.date = t.dt? t.dt.slice(0,10) : null;
   o.sunday = !!(o.date && weekday(o.date)===0);
@@ -915,9 +921,9 @@ function autoGrow(el){ if(!el) return; el.style.height="auto"; el.style.height=M
 function statStripHTML(mt){
   var all=(mt? missedTrades() : taken()).map(function(t){ return calc(t); }).filter(function(c){ return isNum(c.pnl); });
   if(!all.length) return "";
-  var net=0, w=0, l=0, rs=[], mo=localIso(new Date()).slice(0,7), mNet=0, mN=0;
+  var net=0, w=0, l=0, b=0, rs=[], mo=localIso(new Date()).slice(0,7), mNet=0, mN=0;
   all.forEach(function(c){
-    net+=c.pnl; if(c.outcome==="win") w++; if(c.outcome==="loss") l++; if(isNum(c.R)) rs.push(c.R);
+    net+=c.pnl; if(c.outcome==="win") w++; if(c.outcome==="loss") l++; if(c.outcome==="be") b++; if(isNum(c.R)) rs.push(c.R);
     if(c.date && c.date.slice(0,7)===mo){ mNet+=c.pnl; mN++; }
   });
   var wr=(w+l)? Math.round(w/(w+l)*100) : null;
@@ -929,7 +935,7 @@ function statStripHTML(mt){
   function cnt(n){ return n+(mt? " missed" : " trade"+(n===1?"":"s")); }
   return '<div class="statstrip">'+
     st(mt?"Would have made":"Net P&amp;L", fmtUSD(net,true), dir(net), cnt(all.length))+
-    st("Win rate", wr==null?"—":wr+"%", "", w+" win · "+l+" loss")+
+    st("Win rate", wr==null?"—":wr+"%", "", w+" win · "+l+" loss"+(b?" · "+b+" BE":""))+
     st("Average R", fmtR(avgR), dir(avgR), "n = "+rs.length)+
     st("This month", fmtUSD(mNet,true), dir(mNet), cnt(mN))+
   '</div>';
@@ -1045,9 +1051,9 @@ function listHTML(N, mt){
   var hc=hiddenCols(), cols=COLS.filter(function(c){ return !hc[c[0]]; });
   var col=COLS.filter(function(c){return c[0]===listSort.k;})[0]||COLS[1];
   rows.sort(function(a,b){ var p=col[3](a,calc(a),N), q=col[3](b,calc(b),N); if(p==null&&q==null) return 0; if(p==null) return 1; if(q==null) return -1; return (p<q?-1:p>q?1:0)*listSort.dir; });
-  var net=0, w=0, l=0; rows.forEach(function(t){ var c=calc(t); if(isNum(c.pnl)) net+=c.pnl; if(c.outcome==="win") w++; if(c.outcome==="loss") l++; });
+  var net=0, w=0, l=0, b=0; rows.forEach(function(t){ var c=calc(t); if(isNum(c.pnl)) net+=c.pnl; if(c.outcome==="win") w++; if(c.outcome==="loss") l++; if(c.outcome==="be") b++; });
   var h='<div class="listhead"><h3>'+(mt?"Missed trades":"Trade log")+'</h3>'+(fl?'<span class="pill setup">'+esc(dayFilter.label)+'</span><button class="btn sm" data-a="unfilter">Show all</button>':'')+
-        '<span class="sum"><b>'+rows.length+'</b> '+(mt?"missed":"trade"+(rows.length===1?"":"s"))+' · '+(mt?"would have made":"net")+' <b class="'+(net>0.004?"go":net<-0.004?"bad":"")+'">'+fmtUSD(net,true)+'</b>'+(w+l?' · <b>'+w+'</b> win · <b>'+l+'</b> loss':'')+'</span>'+
+        '<span class="sum"><b>'+rows.length+'</b> '+(mt?"missed":"trade"+(rows.length===1?"":"s"))+' · '+(mt?"would have made":"net")+' <b class="'+(net>0.004?"go":net<-0.004?"bad":"")+'">'+fmtUSD(net,true)+'</b>'+(w+l+b?' · <b>'+w+'</b> win · <b>'+l+'</b> loss'+(b?' · <b>'+b+'</b> BE':''):'')+'</span>'+
         '<span class="spacer"></span>'+(rows.length?colPickHTML():"")+'</div>';
   if(!rows.length) return h+'<div class="empty">'+(mt?"No missed trades yet. When you pass on a setup, log it above to see what it would have done.":fl?"No trades in this range.":"No trades yet. Paste a screenshot above to log the first one.")+'</div>';
   h+='<div class="tablewrap"><table><thead><tr>'+cols.map(function(c){ return '<th'+(c[3]?' class="sortable'+(c[2]?" n":"")+'" data-sort="'+c[0]+'"':'')+(listSort.k===c[0]?' aria-sort="'+(listSort.dir>0?"ascending":"descending")+'"':'')+'>'+c[1]+'</th>'; }).join("")+'</tr></thead><tbody>';
@@ -1673,6 +1679,8 @@ function renderData(){
      '<div class="f"><label for="setCtr">Contracts</label><input class="num s" id="setCtr" data-set="contracts" value="'+st.contracts+'" inputmode="numeric"></div>'+
      '<div class="f"><label for="setRisk">Risk per trade $</label><input class="num" id="setRisk" data-set="riskUsd" value="'+(isNum(st.riskUsd)?st.riskUsd:"")+'" inputmode="decimal" placeholder="off"></div></div>'+
      '<p class="tiny faint" style="margin-bottom:0">A new trade starts with the last trade\'s instrument and contracts; these apply when there isn\'t one. With a risk per trade set, contracts are sized from the entry and stop instead, rounded down. Leave it empty to turn that off.</p></div></div>';
+  h+='<div class="panel"><h4>Breakeven</h4><div class="fgrid"><div class="f"><label for="setBe">Within ± R</label><input class="num s" id="setBe" data-set="beR" value="'+(isNum(st.beR)&&st.beR>0?st.beR:"")+'" inputmode="decimal" placeholder="off"></div></div>'+
+     '<p class="tiny faint" style="margin-bottom:0">A trade that closes within this many R of entry, either way, counts as breakeven instead of a win or a loss — in the log, the win rate and Analytics. Its P&amp;L is unchanged. Leave it empty for exact zero only.</p></div>';
   if(cloudOn()) h+='<div class="panel"><h4>Refresh this device</h4><p class="tiny muted" style="margin-top:0">Throws away this browser\'s cached copy and downloads everything again from the database. Nothing is deleted anywhere else — use it if this device looks out of step.</p><button class="btn" data-d="recache">Re-download everything</button></div>';
   h+='<div class="panel warn"><h4>Reset</h4><p class="tiny" style="margin-top:0">'+(cloudOn()? 'Deletes every trade and screenshot <b>everywhere</b> — this browser, the database, and every other device you have signed in. Can\'t be undone; export first.' : 'Deletes every trade and screenshot in this browser. Can\'t be undone — export first.')+'</p><button class="btn danger" data-d="reset">Delete everything…</button></div>';
   host.innerHTML=h;
@@ -1697,14 +1705,19 @@ function bindData(){
     var k=e.target.dataset.set; if(!k) return;
     var val = k==="contracts"? Math.round(parseNum(e.target.value)||0)
             : k==="riskUsd"? parseNum(e.target.value)
+            : k==="beR"? (parseNum(e.target.value)||0)
             : k==="playbook"? String(e.target.value||"").slice(0,8000)   /* the function truncates at the same length */
             : e.target.value;
     if(k==="contracts"&&!(val>0)){ e.target.classList.add("flag"); return; }
     /* empty turns sizing off; anything else has to be a positive number */
     if(k==="riskUsd"&&(val===null? String(e.target.value).trim()!=="" : !(val>0))){ e.target.classList.add("flag"); return; }
+    /* empty is exact-zero only; a band of 1R or more would swallow real wins and losses */
+    if(k==="beR"&&(String(e.target.value).trim()!==""&&parseNum(e.target.value)===null || val<0 || val>=1)){ e.target.classList.add("flag"); return; }
     e.target.classList.remove("flag");
     var o={}; o[k]=val; saveMeta("settings", Object.assign({}, S.meta.settings||{}, o)).then(function(){ toast("Saved.");
-      if(k==="riskUsd" && form && $("#in-contracts")){ refreshCtrLabel(); applyAutoSize(); refreshResults(); } }).catch(function(){});
+      if(k==="riskUsd" && form && $("#in-contracts")){ refreshCtrLabel(); applyAutoSize(); refreshResults(); }
+      /* every outcome may have changed; redraw the tab behind the panel, not the panel you are typing in */
+      if(k==="beR"){ if(isLogTab(curTab)) renderTrades(); else if(curTab==="calendar") renderCalendar(); else if(curTab==="analytics") renderAnalytics(); } }).catch(function(){});
   });
 }
 /* Export, import, storage and the destructive buttons are things you touch a few

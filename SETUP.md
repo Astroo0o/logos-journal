@@ -24,6 +24,7 @@ A private trading journal. One HTML file, your own database behind it.
 | Colours, fonts, layout | `<style>` at the top |
 | P&L / R / RR maths | `calc()` |
 | Contract sizing from the stop | `autoContracts()`, `applyAutoSize()`; the risk is in settings |
+| Win / loss / breakeven | `calc()`; the breakeven band (±R, default 0.2) is in settings as `beR` |
 | Missed trades (kept out of stats) | `taken()`, `missedTrades()`, `numbers()`; needs `supabase/migrations/20260929120000_missed.sql` |
 | Entry form and saving | `renderTrades()`, `saveTrade()` — the Missed tab is the same form and log, switched on `curTab` |
 | Sidebar tabs and their `Alt` numbers | `VIEWS`, `showTab()`; the numbers are generated from `VIEWS` |
