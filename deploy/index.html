@@ -1011,7 +1011,6 @@ var COLS=[
   ["shots","Image",0,null,function(t){ var s=t.screenshots||[]; if(!s.length) return '<span class="faint">—</span>'; return '<div class="mini">'+s.slice(0,1).map(function(r){ return '<img data-img="'+esc(r.id)+'" data-zoom alt="Screenshot">'; }).join("")+(s.length>1?'<span class="more">+'+(s.length-1)+'</span>':'')+'</div>'; }],
   ["inst","Symbol",0,function(t){return t.instrument;},function(t){return '<span class="pill inst">'+esc(t.instrument)+'</span>';}],
   ["dir","Direction",0,function(t){return t.direction||"";},function(t){return dirPill(t.direction)||'<span class="faint">—</span>';}],
-  ["setup","Setup",0,function(t){return t.setup||"";},function(t){return setupPill(t.setup)||'<span class="faint">—</span>';}],
   /* one tag and a count, never the whole list: a cell that wraps to two lines
      makes that row taller than its neighbours and the log stops scanning */
   ["tags","Tags",0,function(t){return (t.aiTags||[]).length;},function(t){return tagPills(t.aiTags,1)||'<span class="faint">—</span>';}],
