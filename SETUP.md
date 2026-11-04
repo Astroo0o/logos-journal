@@ -26,6 +26,8 @@ A private trading journal. One HTML file, your own database behind it.
 | Contract sizing from the stop | `autoContracts()`, `applyAutoSize()`; the risk is in settings |
 | Missed trades (kept out of stats) | `taken()`, `missedTrades()`, `numbers()`; needs `supabase/migrations/20260929120000_missed.sql` |
 | Entry form and saving | `renderTrades()`, `saveTrade()` — the Missed tab is the same form and log, switched on `curTab` |
+| Setup and state-of-mind buttons | `setupSegHTML()`, `mindSegHTML()`; the codes are `CODES`, the moods are `MINDS` |
+| Fees, net P&L, exit time | `autoFees()`, `formTrade()`, `exitDtFrom()`, `heldMinutes()`; the rate is in settings; needs `supabase/migrations/20261103120000_entry_fields.sql` |
 | Sidebar tabs and their `Alt` numbers | `VIEWS`, `showTab()`; the numbers are generated from `VIEWS` |
 | The read-only trade viewer | `viewTrade()` |
 | The summary strip above the form | `statStripHTML()` |
@@ -104,8 +106,9 @@ signed out, offline, or never deployed, the journal is exactly the journal it wa
 them into a fixed vocabulary: one of your setup codes, plus any of fourteen tags
 like `moved-stop` or `revenge`. Why bother: once the same thing has the same name
 every time, it can be counted — Analytics grows a **By tag** table showing what
-each habit has actually cost you, and the two *by setup* charts, dormant since the
-setup field left the entry form, come back with real data in them.
+each habit has actually cost you. Since 3 Nov 2026 the setup is picked in the entry
+form; the labeller only fills in a trade whose setup is still blank, and never
+overwrites one you chose.
 
 > **It only knows the setups you describe.** The *Your setups* box is the
 > only thing that tells it what `P1` means. Leave it empty and every trade comes
@@ -250,6 +253,44 @@ what is set without printing the values.
 - **Free ceilings:** 500 MB database, 1 GB screenshots, 5 GB/month transfer.
 - **Needs a connection for first load on a new device.** A service worker would fix
   that and make it installable on a phone.
+
+---
+
+## Changes, 3 Nov 2026 — a leaner entry form, net P&L, and more Analytics
+
+**Run `supabase/migrations/20261103120000_entry_fields.sql` before publishing.**
+It adds `exit_dt`, `fees` and `mindset`. `toRow()` sends every field, so a page
+that writes them against a table without them fails every sync until it exists.
+
+**The entry form follows the eight fields a lean journal needs** — time, instrument,
+direction, entry and exit, size, net P&L, setup, state of mind — and nothing that
+makes logging a chore:
+
+- **Exit time**, optional, next to the entry time. A time earlier than the entry
+  is taken as after midnight. The results row, log and viewer show how long it was
+  held.
+- **Fees**, so every P&L in the journal is **net**. Settings → *Fees per contract $*
+  is the round-trip rate; a new trade fills Fees from it (shown as *auto*) and
+  stores the number, so changing the rate later leaves saved trades alone. Trades
+  from before this have no fees and their numbers are unchanged. A typed P&L is
+  read as the net figure off the statement, so fees are not taken off it twice.
+- **Setup** is back in the form as one-tap buttons for `CODES`. A one-way code sets
+  the direction to match, and turning the trade the other way clears it.
+- **State of mind** — Planned, Hesitant, Impulsive, FOMO, Revenge — one tap.
+  Analytics has a **By state of mind** table with profit factor per row.
+- **The screenshot is optional** and sits as a slim strip under the notes instead
+  of a 320px column in front of the numbers. Paste and drop work as before.
+- The notes box starts at two lines: a sentence or two is the point.
+
+**Analytics** gained a second row of tiles (profit factor, expectancy, max
+drawdown, longest win and losing runs, largest loss), the entry-time chart back
+and fitted to the hours you actually trade, *Exits against the plan*, *By day of
+the week*, and a fuller missed-trades table.
+
+**Sync fix.** An edit or delete made while that trade was still uploading could
+be undone — a deleted trade could come back. `pushPending()` now only marks a
+record synced if it hasn't changed since it was read, and a save made mid-sync
+gets its own pass straight away instead of waiting for the two-minute poll.
 
 ---
 

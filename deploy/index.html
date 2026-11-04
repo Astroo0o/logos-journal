@@ -233,24 +233,32 @@ kbd{font-family:var(--mono);font-size:10.5px;padding:1px 5px;border:1px solid va
 @media(max-width:520px){.stat .sv{font-size:20px}}
 
 /* ======================= trade entry ======================= */
-.entry{display:grid;grid-template-columns:320px 1fr;gap:26px}
-@media(max-width:860px){.entry{grid-template-columns:1fr}}
+/* One column, fields first. The screenshot used to own a 320px column on the
+   left; it is optional now and sits as a slim strip under the notes, because a
+   chart for every trade is the kind of friction that ends a journal. */
+.entry{display:block}
 .entryhead{display:flex;align-items:center;gap:11px;margin-bottom:18px;padding-bottom:12px;
   border-bottom:1px solid var(--line-soft);flex-wrap:wrap}
-.paste{border:1px dashed var(--line);border-radius:var(--r-sm);min-height:208px;display:flex;flex-direction:column;
-  gap:8px;padding:12px;background:none;cursor:pointer;outline:none;
+.paste{border:1px dashed var(--line);border-radius:var(--r-sm);min-height:48px;display:flex;flex-direction:column;
+  gap:8px;padding:10px 12px;margin-top:16px;background:none;cursor:pointer;outline:none;
   transition:border-color .12s var(--ease),background .12s var(--ease),box-shadow .12s var(--ease)}
 .paste:hover{border-color:var(--line-strong);background:var(--surface)}
 .paste:focus,.paste.over{border-color:var(--accent);border-style:solid;box-shadow:0 0 0 3px var(--accent-soft);background:var(--surface)}
-.paste .hint{margin:auto;text-align:center;color:var(--text-faint);font-size:12.5px;line-height:1.8}
-.paste .hint b{color:var(--text-dim);display:block;font-size:13px;font-weight:500;margin-bottom:3px}
-.paste .hint .ic{display:block;margin:0 auto 9px;color:var(--text-faint);opacity:.6}
+.paste .hint{margin:auto 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--text-faint);font-size:12.5px;line-height:1.6}
+.paste .hint b{color:var(--text-dim);font-size:12.5px;font-weight:500}
+.paste .hint .ic{color:var(--text-faint);opacity:.6;flex:none}
 .thumbs{display:flex;gap:8px;flex-wrap:wrap}
 .thumbs .t{position:relative;border:1px solid var(--line-soft);border-radius:var(--r-sm);overflow:hidden;background:var(--surface)}
 .thumbs .t img{display:block;height:124px;max-width:300px;object-fit:cover;cursor:zoom-in}
-.paste .thumbs .t img{height:auto;max-height:186px;width:100%;max-width:100%}
-.paste .thumbs .t{flex:1 1 100%}
-.paste.many .thumbs .t{flex:1 1 45%}
+.paste .thumbs .t img{height:120px;width:auto;max-width:260px}
+/* one-tap pickers that may hold a dozen choices: they wrap instead of overflowing */
+.seg.wrap{flex-wrap:wrap;max-width:100%}
+#in-notes{min-height:64px}
+.seg.wrap button{padding:5px 10px}
+.seg button.code{font-family:var(--mono);font-size:12px}
+.pill.mind{color:var(--text-dim)}
+.pill.mind.planned{color:var(--up)}
+.pill.mind.fomo,.pill.mind.revenge,.pill.mind.impulsive{color:var(--warn)}
 .thumbs .t .x{position:absolute;top:5px;right:5px;background:rgba(10,12,16,.85);border:1px solid var(--line);
   color:var(--text-dim);border-radius:var(--r-xs);cursor:pointer;font-size:12px;padding:0 6px;line-height:18px;
   transition:color .12s var(--ease),border-color .12s var(--ease),background .12s var(--ease)}
@@ -630,7 +638,14 @@ var FIXED_DIR = {P1:"long",P2:"long",P3:"short",P4:"short",b1:"short",b2:"short"
    is in supabase/functions/ai/index.ts; the two have to change together. */
 var AI_TAGS = ["followed-plan","moved-stop","no-stop","chased-entry","late-entry","early-exit","held-past-target","oversized","revenge","overtrading","hesitated","plan-deviation","news-risk","tired"];
 function tagLabel(t){ return String(t||"").replace(/-/g," ").replace(/^./,function(c){return c.toUpperCase();}); }
-var DEFAULTS = {instrument:"MGC", contracts:1, playbook:"", riskUsd:null};
+/* State of mind at entry: one honest tap per trade. Kept short and fixed for
+   the same reason the tags are — five values can be compared against each
+   other in Analytics; free text can't. "Planned" is the one you want to see
+   most, so it comes first and is the only one drawn in green. */
+var MINDS = [["planned","Planned"],["hesitant","Hesitant"],["impulsive","Impulsive"],["fomo","FOMO"],["revenge","Revenge"]];
+var MIND_LABEL = {}; MINDS.forEach(function(m){ MIND_LABEL[m[0]]=m[1]; });
+function mindPill(m){ return MIND_LABEL[m]? '<span class="pill mind '+m+'">'+MIND_LABEL[m]+'</span>' : ""; }
+var DEFAULTS = {instrument:"MGC", contracts:1, playbook:"", riskUsd:null, feePerCtr:null};
 
 function $(s,r){ return (r||document).querySelector(s); }
 function $$(s,r){ return Array.prototype.slice.call((r||document).querySelectorAll(s)); }
@@ -692,8 +707,15 @@ function calc(t){
   o.stopTicks = risk? Math.round(risk/I.tick) : null;
   o.plannedRR = risk&&isNum(t.target)&&isNum(t.entry)? Math.abs(t.target-t.entry)/risk : null;
   var ctr = isNum(t.contracts)&&t.contracts>0? t.contracts : null;
-  o.calcPnl = sg&&isNum(t.entry)&&isNum(t.exit)&&ctr? sg*(t.exit-t.entry)*I.pv*ctr : null;
+  /* Every P&L in the journal is net of fees. A trade logged before fees
+     existed has none, so its numbers are exactly what they were. A typed
+     P&L is taken to be the net figure off the statement, so fees are not
+     taken off it a second time. */
+  o.fees = isNum(t.fees)&&t.fees>0? t.fees : 0;
+  o.gross = sg&&isNum(t.entry)&&isNum(t.exit)&&ctr? sg*(t.exit-t.entry)*I.pv*ctr : null;
+  o.calcPnl = isNum(o.gross)? o.gross-o.fees : null;
   o.pnl = isNum(t.pnlOverride)? t.pnlOverride : o.calcPnl;
+  o.heldMin = heldMinutes(t.dt, t.exitDt);
   o.R = sg&&risk&&isNum(t.entry)&&isNum(t.exit)? sg*(t.exit-t.entry)/risk : (isNum(o.pnl)&&risk&&ctr? o.pnl/(risk*I.pv*ctr) : null);
   o.outcome = !isNum(o.pnl)? null : o.pnl>0.004? "win" : o.pnl<-0.004? "loss" : "be";
   o.riskUsd = risk&&ctr? risk*I.pv*ctr : null;
@@ -704,6 +726,27 @@ function calc(t){
 /* Contracts that fit the risk you set, for this entry and stop. Rounded down,
    so the sizing never risks more than the setting — except that it never goes
    below one, and the Risk readout turns red when that one is already too many. */
+/* Both times are local wall time in the same shape, so the difference is plain
+   arithmetic. Anything that isn't a forward gap of under a day is not shown. */
+function heldMinutes(a,b){
+  if(!ISO_DT.test(a||"")||!ISO_DT.test(b||"")) return null;
+  var m=(new Date(b)-new Date(a))/60000; return isFinite(m)&&m>=0&&m<1440? Math.round(m) : null;
+}
+function fmtHeld(m){ return isNum(m)? (m>=60? Math.floor(m/60)+"h "+pad(m%60)+"m" : m+"m") : "—"; }
+/* An exit time is typed as a clock time; it belongs to the entry's day unless
+   it is earlier than the entry, which means the trade ran past midnight. */
+function exitDtFrom(dt, hm){
+  if(!ISO_DT.test(dt||"") || !/^\d{2}:\d{2}$/.test(hm||"")) return null;
+  var day=dt.slice(0,10); if(hm<dt.slice(11,16)) day=addDays(day,1);
+  return day+"T"+hm;
+}
+/* Commission for the round trip at the rate in settings, or null with none set. */
+function autoFees(t){
+  var r=settings().feePerCtr; if(!isNum(r)||!(r>0)||!isNum(t.contracts)||!(t.contracts>0)) return null;
+  return round(r*t.contracts,2);
+}
+/* The form as it would be saved: fees left blank come from the rate in settings. */
+function formTrade(f){ return Object.assign({}, f, {fees: isNum(f.fees)? f.fees : autoFees(f), exitDt: exitDtFrom(f.dt, f.exitT)}); }
 function autoContracts(t){
   var I=INSTR[t.instrument]||INSTR.MGC, budget=settings().riskUsd;
   if(!isNum(budget)||!(budget>0)||!isNum(t.entry)||!isNum(t.stop)) return null;
@@ -884,13 +927,23 @@ function hiddenCols(){ return S.meta.hiddenCols || {}; }
 var LOCKED_COLS={num:1, dt:1};
 function blankForm(){
   var st=settings(), last=sortedTrades().slice(-1)[0];
-  return {id:null, dt:nowDt(), instrument:(last&&last.instrument)||st.instrument, setup:null, direction:null, missed:formTab==="missed",
-          entry:null, stop:null, target:null, exit:null, contracts:(last&&isNum(last.contracts)?last.contracts:st.contracts), ctrAuto:true, pnlOverride:null, notes:"", shots:[], removed:[], dirty:false};
+  return {id:null, dt:nowDt(), exitT:"", instrument:(last&&last.instrument)||st.instrument, setup:null, mindset:null, direction:null, missed:formTab==="missed",
+          entry:null, stop:null, target:null, exit:null, contracts:(last&&isNum(last.contracts)?last.contracts:st.contracts), ctrAuto:true, fees:null, pnlOverride:null, notes:"", shots:[], removed:[], dirty:false};
 }
-/* an existing trade keeps the size it was logged with until you ask for auto again */
+/* an existing trade keeps the size and fees it was logged with until you change them */
 function formFromTrade(t){
-  return {id:t.id, dt:t.dt, instrument:t.instrument, setup:t.setup, direction:t.direction, missed:!!t.missed, entry:t.entry, stop:t.stop, target:t.target, exit:t.exit,
-          contracts:t.contracts, ctrAuto:false, pnlOverride:t.pnlOverride, notes:t.notes||"", shots:(t.screenshots||[]).map(function(r){ return Object.assign({},r); }), removed:[], dirty:false};
+  return {id:t.id, dt:t.dt, exitT:ISO_DT.test(t.exitDt||"")? t.exitDt.slice(11,16) : "", instrument:t.instrument, setup:t.setup, mindset:t.mindset||null, direction:t.direction, missed:!!t.missed, entry:t.entry, stop:t.stop, target:t.target, exit:t.exit,
+          contracts:t.contracts, ctrAuto:false, fees:isNum(t.fees)? t.fees : null, pnlOverride:t.pnlOverride, notes:t.notes||"", shots:(t.screenshots||[]).map(function(r){ return Object.assign({},r); }), removed:[], dirty:false};
+}
+/* Your setup codes as one-tap buttons. A code that only goes one way says so,
+   and picking it sets the direction to match. Tap the chosen one to clear it. */
+function setupSegHTML(){
+  return '<div class="seg wrap" role="group" aria-label="Setup" id="setupSeg">'+CODES.map(function(k){
+    return '<button type="button" class="code" data-setup="'+k+'" aria-pressed="'+(form.setup===k)+'" aria-label="'+k+(FIXED_DIR[k]?", "+FIXED_DIR[k]+" only":"")+'"'+(FIXED_DIR[k]?' title="'+FIXED_DIR[k]+' only"':' title="either direction"')+'>'+k+'</button>'; }).join("")+'</div>';
+}
+function mindSegHTML(){
+  return '<div class="seg wrap" role="group" aria-label="State of mind" id="mindSeg">'+MINDS.map(function(m){
+    return '<button type="button" data-mind="'+m[0]+'" aria-pressed="'+(form.mindset===m[0])+'">'+m[1]+'</button>'; }).join("")+'</div>';
 }
 /* re-size when entry, stop or instrument change; typing a size yourself turns this off */
 function applyAutoSize(){
@@ -908,7 +961,7 @@ function numIn(k, label, o){
   return '<div class="f"><label for="in-'+k+'">'+label+(o.opt?' <span class="opt">'+o.opt+'</span>':'')+'</label><input class="num'+(o.s?" s":"")+'" id="in-'+k+'" data-f="'+k+'" inputmode="decimal" autocomplete="off" value="'+(isNum(v)?esc(o.int?String(v):String(v)):"")+'" placeholder="'+esc(o.ph||"")+'"></div>';
 }
 /* the notes box grows with what you type, so long notes stay readable without scrolling inside it */
-function autoGrow(el){ if(!el) return; el.style.height="auto"; el.style.height=Math.max(104, Math.min(360, el.scrollHeight+4))+"px"; }
+function autoGrow(el){ if(!el) return; el.style.height="auto"; el.style.height=Math.max(64, Math.min(360, el.scrollHeight+4))+"px"; }
 /* The headline numbers, so opening the journal tells you where you stand
    without a trip to Analytics. Always all-time, never the day filter. On the
    Missed tab they are the same four numbers for the trades you passed on. */
@@ -937,7 +990,7 @@ function statStripHTML(mt){
 function renderTrades(){
   if(!isLogTab(curTab)) return;   /* showTab renders it on the way in */
   if(!form) form=blankForm();
-  var mt=curTab==="missed", host=$("#v-"+curTab), N=numbers(), editing=!!form.id, c=calc(form);
+  var mt=curTab==="missed", host=$("#v-"+curTab), N=numbers(), editing=!!form.id, c=calc(formTrade(form)), af=autoFees(form);
   /* a trade's category differs from its tab only after the "Logged as" switch
      below is flipped while editing it — saving then moves it to the other tab */
   var moving=editing && !!form.missed!==mt;
@@ -945,13 +998,14 @@ function renderTrades(){
   var sub=moving? (form.missed? "Saving moves it to Missed, out of your stats." : "Saving moves it to Trades, into your stats.")
         : editing? "Change anything, then save."
         : mt? "A trade you saw and didn't take. It stays out of your stats, and the exit can wait."
-        : "Paste the screenshot, fill the numbers, save. <kbd>Ctrl</kbd> <kbd>Enter</kbd> saves.";
+        : "The numbers, the setup and your state of mind. <kbd>Ctrl</kbd> <kbd>Enter</kbd> saves.";
   var h=statStripHTML(mt)+'<div class="panel"><div class="entryhead"><h3>'+title+'</h3>'+
         '<span class="tiny faint">'+sub+'</span><span class="spacer"></span>'+
         (editing?'<button class="btn" data-a="cancel">Cancel</button>':'')+'</div>';
-  h+='<div class="entry"><div class="paste'+(form.shots.length>1?" many":"")+'" id="pasteZone" tabindex="0" aria-label="Screenshot: paste with Ctrl+V, drop an image, or click to choose">'+shotsInner()+'<input type="file" id="fileIn" accept="image/*" multiple hidden></div><div>';
+  h+='<div class="entry"><div>';
   h+='<div class="fgrid">'+
-     '<div class="f"><label for="in-dt">Date &amp; time</label><input class="dt" type="datetime-local" id="in-dt" data-f="dt" value="'+esc(form.dt||"")+'"></div>'+
+     '<div class="f"><label for="in-dt">Entry time</label><input class="dt" type="datetime-local" id="in-dt" data-f="dt" value="'+esc(form.dt||"")+'"></div>'+
+     '<div class="f"><label for="in-exitT">Exit time <span class="opt">optional</span></label><input class="dt" style="width:120px" type="time" id="in-exitT" data-f="exitT" value="'+esc(form.exitT||"")+'"></div>'+
      '<div class="f"><label for="in-instrument">Instrument</label><select id="in-instrument" data-f="instrument">'+Object.keys(INSTR).map(function(k){ return '<option'+(form.instrument===k?" selected":"")+'>'+k+'</option>'; }).join("")+'</select></div>'+
      '<div class="f"><span class="lbl">Direction</span><div class="seg" role="group" aria-label="Direction" id="dirSeg"><button type="button" data-v="long" aria-pressed="'+(form.direction==="long")+'">Long</button><button type="button" data-v="short" aria-pressed="'+(form.direction==="short")+'">Short</button></div></div>'+
      /* only while editing: a trade logged on the wrong tab is moved from here */
@@ -959,8 +1013,13 @@ function renderTrades(){
      '</div><div class="fgrid">'+
      numIn("entry","Entry")+numIn("stop","Stop loss")+numIn("target","Target")+numIn("exit","Exit")+
      numIn("contracts",ctrLabel(),{s:1,int:1})+
-     numIn("pnlOverride","P&L $",{opt:"auto",ph:isNum(c.calcPnl)?c.calcPnl.toFixed(2):""})+
-     '</div><div class="fgrid"><div class="f" style="flex:1"><label for="in-notes">Notes <span class="opt">optional</span></label><textarea id="in-notes" data-f="notes" rows="4" placeholder="What you saw, what you\'d do differently">'+esc(form.notes)+'</textarea></div></div>';
+     numIn("fees","Fees $",{s:1,opt:isNum(af)?"auto":"",ph:isNum(af)?af.toFixed(2):"0"})+
+     numIn("pnlOverride","Net P&L $",{opt:"auto",ph:isNum(c.calcPnl)?c.calcPnl.toFixed(2):""})+
+     '</div><div class="fgrid">'+
+     '<div class="f"><span class="lbl">Setup</span>'+setupSegHTML()+'</div>'+
+     '<div class="f"><span class="lbl">State of mind</span>'+mindSegHTML()+'</div>'+
+     '</div><div class="fgrid"><div class="f" style="flex:1"><label for="in-notes">Notes <span class="opt">a sentence or two</span></label><textarea id="in-notes" data-f="notes" rows="2" placeholder="Why you took it, and what you\'d do differently">'+esc(form.notes)+'</textarea></div></div>';
+  h+='<div class="paste'+(form.shots.length>1?" many":"")+'" id="pasteZone" tabindex="0" aria-label="Screenshot, optional: paste with Ctrl+V, drop an image, or click to choose">'+shotsInner()+'<input type="file" id="fileIn" accept="image/*" multiple hidden></div>';
   h+='<div class="results" id="results">'+resultsInner(c)+'<span class="spacer"></span><span class="formmsg" id="formMsg"></span>'+
      (editing?'<button class="btn danger" data-a="delete">Delete</button>':'<button class="btn" data-a="clear">Clear</button>')+
      '<button class="btn primary" data-a="save">'+(moving?(form.missed?"Move to Missed":"Move to Trades"):editing?"Save changes":mt?"Save missed trade":"Save trade")+'</button></div>';
@@ -974,7 +1033,7 @@ function renderTrades(){
   refreshExportChip();
 }
 function shotsInner(){
-  if(!form.shots.length) return '<div class="hint"><svg class="ic" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M20.5 15.5 16 11 5.5 20"/></svg><b>Paste a screenshot</b><kbd>Ctrl</kbd> <kbd>V</kbd><br>or drop an image here, or click to choose</div>';
+  if(!form.shots.length) return '<div class="hint"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M20.5 15.5 16 11 5.5 20"/></svg><b>Screenshot</b><span>optional — for the trades worth studying. Paste with <kbd>Ctrl</kbd> <kbd>V</kbd>, drop an image, or tap to choose.</span></div>';
   return '<div class="thumbs">'+form.shots.map(function(s,i){
     return '<div class="t"><img data-zoom '+(s.url?'src="'+s.url+'"':'data-img="'+esc(s.id)+'"')+' alt="Screenshot '+(i+1)+'"><span class="cap">'+s.w+'×'+s.h+' · '+Math.round(s.bytes/1024)+' KB</span><button type="button" class="x" data-rm="'+i+'" title="Remove">×</button></div>';
   }).join("")+'</div><div class="tiny faint" style="text-align:center">Paste again to add another</div>';
@@ -982,17 +1041,19 @@ function shotsInner(){
 function resultsInner(c){
   var oc=c.outcome;
   return '<div><span class="k">Outcome</span>'+(oc?'<span class="pill '+oc+'">'+(oc==="win"?"Win":oc==="loss"?"Loss":"Breakeven")+'</span>':'<span class="v faint">—</span>')+'</div>'+
-    '<div><span class="k">P&amp;L</span><span class="v '+(c.pnl>0.004?"go":c.pnl<-0.004?"bad":"")+'">'+fmtUSD(c.pnl,true)+'</span></div>'+
+    '<div><span class="k">Net P&amp;L</span><span class="v '+(c.pnl>0.004?"go":c.pnl<-0.004?"bad":"")+'"'+(c.fees? ' title="'+esc(fmtUSD(c.gross,true)+" before "+fmtUSD(c.fees)+" fees")+'"' : '')+'>'+fmtUSD(c.pnl,true)+'</span></div>'+
+    (isNum(c.heldMin)? '<div><span class="k">Held</span><span class="v">'+fmtHeld(c.heldMin)+'</span></div>' : '')+
     '<div><span class="k">Result</span><span class="v">'+fmtR(c.R)+'</span></div>'+
     '<div><span class="k">Planned RR</span><span class="v">'+(isNum(c.plannedRR)?c.plannedRR.toFixed(2):"—")+'</span></div>'+
     '<div><span class="k">Stop</span><span class="v">'+(isNum(c.stopTicks)?c.stopTicks+" ticks":"—")+'</span></div>'+
     '<div><span class="k">Risk</span><span class="v'+(isNum(c.riskUsd)&&isNum(settings().riskUsd)&&c.riskUsd>settings().riskUsd+0.004?' bad" title="More than your '+fmtUSD0(settings().riskUsd)+' risk per trade"':'"')+'>'+fmtUSD(c.riskUsd)+'</span></div>';
 }
 function refreshResults(){
-  var c=calc(form), r=$("#results"); if(!r) return;
+  var c=calc(formTrade(form)), r=$("#results"); if(!r) return;
   var keep=$$(".spacer, #formMsg, [data-a]", r);
   r.innerHTML=resultsInner(c); keep.forEach(function(el){ r.appendChild(el); });
   var p=$("#in-pnlOverride"); if(p) p.placeholder=isNum(c.calcPnl)? c.calcPnl.toFixed(2) : "";
+  var af=autoFees(form), fe=$("#in-fees"); if(fe) fe.placeholder=isNum(af)? af.toFixed(2) : "0";
 }
 
 /* ---------- the log table ---------- */
@@ -1012,11 +1073,14 @@ var COLS=[
   ["inst","Symbol",0,function(t){return t.instrument;},function(t){return '<span class="pill inst">'+esc(t.instrument)+'</span>';}],
   ["dir","Direction",0,function(t){return t.direction||"";},function(t){return dirPill(t.direction)||'<span class="faint">—</span>';}],
   ["setup","Setup",0,function(t){return t.setup||"";},function(t){return setupPill(t.setup)||'<span class="faint">—</span>';}],
+  ["mind","Mind",0,function(t){ var i=MINDS.map(function(m){return m[0];}).indexOf(t.mindset); return i<0? null : i; },function(t){return mindPill(t.mindset)||'<span class="faint">—</span>';}],
   /* one tag and a count, never the whole list: a cell that wraps to two lines
      makes that row taller than its neighbours and the log stops scanning */
   ["tags","Tags",0,function(t){return (t.aiTags||[]).length;},function(t){return tagPills(t.aiTags,1)||'<span class="faint">—</span>';}],
   ["outcome","Outcome",0,function(t,c){return c.outcome||"";},function(t,c){return pillOutcome(c);}],
-  ["pnl","P&L $",1,function(t,c){return c.pnl;},function(t,c){return '<span class="'+(c.pnl>0.004?"go":c.pnl<-0.004?"bad":"")+'">'+fmtUSD(c.pnl)+'</span>';}],
+  ["pnl","Net $",1,function(t,c){return c.pnl;},function(t,c){return '<span class="'+(c.pnl>0.004?"go":c.pnl<-0.004?"bad":"")+'">'+fmtUSD(c.pnl)+'</span>';}],
+  ["fees","Fees",1,function(t,c){return c.fees;},function(t,c){return c.fees? fmtUSD(c.fees) : '<span class="faint">—</span>';}],
+  ["held","Held",1,function(t,c){return c.heldMin;},function(t,c){return isNum(c.heldMin)? fmtHeld(c.heldMin) : '<span class="faint">—</span>';}],
   ["rr","RR",1,function(t,c){return c.plannedRR;},function(t,c){return isNum(c.plannedRR)?c.plannedRR.toFixed(2):"—";}],
   ["r","R",1,function(t,c){return c.R;},function(t,c){return fmtR(c.R);}],
   ["entry","Entry",1,function(t){return t.entry;},function(t){return fmtP(t.entry);}],
@@ -1049,7 +1113,7 @@ function listHTML(N, mt){
   var h='<div class="listhead"><h3>'+(mt?"Missed trades":"Trade log")+'</h3>'+(fl?'<span class="pill setup">'+esc(dayFilter.label)+'</span><button class="btn sm" data-a="unfilter">Show all</button>':'')+
         '<span class="sum"><b>'+rows.length+'</b> '+(mt?"missed":"trade"+(rows.length===1?"":"s"))+' · '+(mt?"would have made":"net")+' <b class="'+(net>0.004?"go":net<-0.004?"bad":"")+'">'+fmtUSD(net,true)+'</b>'+(w+l?' · <b>'+w+'</b> win · <b>'+l+'</b> loss':'')+'</span>'+
         '<span class="spacer"></span>'+(rows.length?colPickHTML():"")+'</div>';
-  if(!rows.length) return h+'<div class="empty">'+(mt?"No missed trades yet. When you pass on a setup, log it above to see what it would have done.":fl?"No trades in this range.":"No trades yet. Paste a screenshot above to log the first one.")+'</div>';
+  if(!rows.length) return h+'<div class="empty">'+(mt?"No missed trades yet. When you pass on a setup, log it above to see what it would have done.":fl?"No trades in this range.":"No trades yet. Log the first one above.")+'</div>';
   h+='<div class="tablewrap"><table><thead><tr>'+cols.map(function(c){ return '<th'+(c[3]?' class="sortable'+(c[2]?" n":"")+'" data-sort="'+c[0]+'"':'')+(listSort.k===c[0]?' aria-sort="'+(listSort.dir>0?"ascending":"descending")+'"':'')+'>'+c[1]+'</th>'; }).join("")+'</tr></thead><tbody>';
   rows.forEach(function(t){ var c=calc(t); h+='<tr class="click'+(form&&form.id===t.id?" editing":"")+'"'+(c.outcome?' data-o="'+c.outcome+'"':'')+' data-id="'+esc(t.id)+'" tabindex="0">'+cols.map(function(k){ return '<td class="'+(k[2]?"n":"")+(k[0]==="notes"?" notes":"")+'"'+(k[0]==="notes"&&t.notes?' title="'+esc(t.notes)+'"':"")+'>'+k[4](t,c,N)+'</td>'; }).join("")+'</tr>'; });
   return h+'</tbody></table></div>';
@@ -1059,28 +1123,30 @@ function listHTML(N, mt){
 function onFormInput(e){
   var el=e.target, f=el.dataset&&el.dataset.f; if(!f) return;
   form.dirty=true;
-  if(f==="dt"||f==="notes"){ form[f]=el.value; if(f==="notes") autoGrow(el); }
+  if(f==="dt"||f==="notes"||f==="exitT"){ form[f]=el.value; if(f==="notes") autoGrow(el); }
   else if(f==="instrument"){ form.instrument=el.value; applyAutoSize(); }
-  else { var v=parseNum(el.value); if(el.value.trim()!=="" && v===null){ el.classList.add("flag"); return; } el.classList.remove("flag"); if(f==="contracts"&&v!==null) v=Math.max(0,Math.round(v)); form[f]=v;
+  else { var v=parseNum(el.value); if(el.value.trim()!=="" && (v===null || (f==="fees" && v<0))){ el.classList.add("flag"); return; } el.classList.remove("flag"); if(f==="contracts"&&v!==null) v=Math.max(0,Math.round(v)); form[f]=v;
     if(f==="contracts"){ if(form.ctrAuto){ form.ctrAuto=false; refreshCtrLabel(); } }
     else if(f==="entry"||f==="stop") applyAutoSize(); }
   refreshResults();
 }
 function refreshCtrLabel(){ var l=$('label[for="in-contracts"]'); if(l) l.innerHTML=ctrLabel(); }
 function saveTrade(){
-  var msg=$("#formMsg"), c=calc(form);
+  var msg=$("#formMsg"), ft=formTrade(form), c=calc(ft);
   /* a missed trade may not have played out yet when you log it, so its exit can wait */
   var missing=[]; if(!form.dt) missing.push("date"); if(!form.direction) missing.push("direction"); if(!isNum(form.entry)) missing.push("entry"); if(!isNum(c.pnl)&&!form.missed) missing.push("exit or P&L");
   if(missing.length){ msg.textContent="Needs "+missing.join(", ")+"."; return; }
   msg.textContent="";
   var now=Date.now(), existing=form.id? S.trades.get(form.id) : null;
-  /* The setup and the tags were read out of the notes, so rewriting the notes
-     invalidates them and they go, rather than sitting there describing a
-     sentence you deleted. Correcting a price leaves them alone — re-reading
-     the same notes to get the same answer is a request you paid for. */
+  /* The tags were read out of the notes, so rewriting the notes invalidates
+     them and they go, rather than sitting there describing a sentence you
+     deleted. Correcting a price leaves them alone — re-reading the same notes
+     to get the same answer is a request you paid for. The setup is yours now,
+     picked in the form, so it stays whatever you left it as. */
   var notes=(form.notes||"").trim(), kept = existing && (existing.notes||"")===notes;
-  var t={id:form.id||uuid(), dt:form.dt, instrument:form.instrument, setup:kept?existing.setup:null, direction:form.direction, missed:!!form.missed, entry:form.entry, stop:form.stop, target:form.target, exit:form.exit,
-         contracts:form.contracts, pnlOverride:form.pnlOverride, notes:notes, createdAt: existing? existing.createdAt : now, updatedAt: now,
+  var setup= CODES.indexOf(form.setup)>=0 && !(FIXED_DIR[form.setup] && FIXED_DIR[form.setup]!==form.direction)? form.setup : null;
+  var t={id:form.id||uuid(), dt:form.dt, exitDt:ft.exitDt, instrument:form.instrument, setup:setup, mindset:MIND_LABEL[form.mindset]? form.mindset : null, direction:form.direction, missed:!!form.missed, entry:form.entry, stop:form.stop, target:form.target, exit:form.exit,
+         contracts:form.contracts, fees:isNum(ft.fees)&&ft.fees>0? ft.fees : null, pnlOverride:form.pnlOverride, notes:notes, createdAt: existing? existing.createdAt : now, updatedAt: now,
          aiTags: kept? (existing.aiTags||[]) : [], aiAt: kept? existing.aiAt : null,
          screenshots: form.shots.map(function(s){ return {id:s.id, w:s.w, h:s.h, bytes:s.bytes, at:s.at}; })};
   var fresh=form.shots.filter(function(s){ return s.blob; }), removed=form.removed.slice();
@@ -1154,15 +1220,17 @@ function viewTrade(id){
     (t.missed?'<span class="pill missed" title="Not taken. Left out of every stat.">Missed</span>':'')+
     dirPill(t.direction)+
     setupPill(t.setup)+
+    mindPill(t.mindset)+
     (c.outcome?'<span class="pill '+c.outcome+'">'+(c.outcome==="win"?"Win":c.outcome==="loss"?"Loss":"Breakeven")+'</span>':'')+
     (c.sunday?'<span class="pill sun">Sunday</span>':'')+
-    '<span class="spacer"></span><span class="tiny muted">'+esc(fmtDateTime(t.dt))+'</span></div>';
+    '<span class="spacer"></span><span class="tiny muted">'+esc(fmtDateTime(t.dt))+(ISO_DT.test(t.exitDt||"")? ' → '+esc(fmtTime(t.exitDt)) : '')+'</span></div>';
   var body=head;
   if(shots.length) body+='<div class="thumbs'+(shots.length>1?" many":"")+'">'+shots.map(function(s,i){
       return '<div class="t"><img data-zoom data-img="'+esc(s.id)+'" alt="Screenshot '+(i+1)+'"><span class="cap">'+esc(s.w)+'×'+esc(s.h)+'</span></div>'; }).join("")+'</div>';
   body+='<div class="results">'+resultsInner(c)+'</div>';
   body+='<div class="vwkv">'+kv("Instrument",esc(t.instrument||"—"))+kv("Entry",fmtP(t.entry))+kv("Stop loss",fmtP(t.stop))+
-        kv("Target",fmtP(t.target))+kv("Exit",fmtP(t.exit))+kv("Contracts",isNum(t.contracts)?t.contracts:"—")+'</div>';
+        kv("Target",fmtP(t.target))+kv("Exit",fmtP(t.exit))+kv("Contracts",isNum(t.contracts)?t.contracts:"—")+
+        kv("Fees",c.fees? fmtUSD(c.fees) : "—")+kv("Gross P&amp;L",fmtUSD(c.gross,true))+'</div>';
   body+='<div class="vwnotes"><h4>Notes</h4>'+(t.notes? '<p>'+esc(t.notes)+'</p>' : '<p class="faint tiny">Nothing written down for this one.</p>')+'</div>';
   if((t.aiTags||[]).length) body+='<div class="vwnotes"><h4>Tags</h4>'+tagPills(t.aiTags)+
     '<p class="tiny faint" style="margin:8px 0 0">Read out of your own notes above, in a fixed vocabulary, so they can be counted. Not a judgement of the trade.</p></div>';
@@ -1192,7 +1260,16 @@ function bindTrades(){
   v.addEventListener("click", function(e){
     var rm=e.target.closest("[data-rm]"); if(rm){ e.stopPropagation(); var s=form.shots.splice(+rm.dataset.rm,1)[0]; if(s && !s.blob) form.removed.push(s.id); form.dirty=true; var z=$("#pasteZone"), fi=$("#fileIn"); z.className="paste"+(form.shots.length>1?" many":""); z.innerHTML=shotsInner(); z.appendChild(fi); hydrate(z); return; }
     var ms=e.target.closest("#missSeg button"); if(ms){ form.missed=ms.dataset.k==="missed"; form.dirty=true; renderTrades(); return; }
-    var dir=e.target.closest("#dirSeg button"); if(dir){ form.direction=dir.dataset.v; form.dirty=true; $$("#dirSeg button").forEach(function(b){ b.setAttribute("aria-pressed", b===dir); }); refreshResults(); return; }
+    var dir=e.target.closest("#dirSeg button"); if(dir){ form.direction=dir.dataset.v; form.dirty=true; $$("#dirSeg button").forEach(function(b){ b.setAttribute("aria-pressed", b===dir); });
+      /* a one-way setup can't survive the trade turning the other way */
+      if(form.setup && FIXED_DIR[form.setup] && FIXED_DIR[form.setup]!==form.direction){ form.setup=null; $$("#setupSeg button").forEach(function(b){ b.setAttribute("aria-pressed","false"); }); }
+      refreshResults(); return; }
+    var su=e.target.closest("#setupSeg button"); if(su){ var k=su.dataset.setup; form.setup= form.setup===k? null : k; form.dirty=true;
+      $$("#setupSeg button").forEach(function(b){ b.setAttribute("aria-pressed", b.dataset.setup===form.setup); });
+      if(form.setup && FIXED_DIR[form.setup] && form.direction!==FIXED_DIR[form.setup]){ form.direction=FIXED_DIR[form.setup]; $$("#dirSeg button").forEach(function(b){ b.setAttribute("aria-pressed", b.dataset.v===form.direction); }); refreshResults(); }
+      return; }
+    var mi=e.target.closest("#mindSeg button"); if(mi){ var mk=mi.dataset.mind; form.mindset= form.mindset===mk? null : mk; form.dirty=true;
+      $$("#mindSeg button").forEach(function(b){ b.setAttribute("aria-pressed", b.dataset.mind===form.mindset); }); return; }
     var a=e.target.closest("[data-a]");
     if(a){ var act=a.dataset.a;
       if(act==="save") saveTrade();
@@ -1506,6 +1583,17 @@ function exitsVsPlan(T){
   var ro='Planned <b>'+avgPlan.toFixed(2)+'R</b> on average'+(wins.length? '; winners took <b>'+fmtR(avgWinR)+'</b>, and <b>'+early.length+' of '+wins.length+'</b> left before the target' : '')+'. Based on '+P.length+' trade'+(P.length===1?"":"s")+' with a stop and a target.';
   return {table:[["","Trades","Share","Net P&L","Avg R"], rows], readout:ro};
 }
+/* Each state of mind against the others, with profit factor alongside the win
+   rate — a planned trade that wins less often can still pay far more. Trades
+   with nothing recorded get their own row so the rows add up to the total. */
+function byMind(T){
+  function pfOf(L){ var w=0, l=0; L.forEach(function(t){ if(t.c.pnl>0) w+=t.c.pnl; else l-=t.c.pnl; }); return l>0? (w/l).toFixed(2) : w>0? "∞" : "—"; }
+  var rows=MINDS.map(function(m){ var L=T.filter(function(t){ return t.mindset===m[0]; }); return L.length? statRow(m[1],L).concat([pfOf(L)]) : null; }).filter(Boolean);
+  if(!rows.length) return null;
+  var none=T.filter(function(t){ return !MIND_LABEL[t.mindset]; });
+  if(none.length) rows.push(statRow("— not recorded —",none).concat([pfOf(none)]));
+  return [["","Trades","Win rate","Net P&L","Avg R","Profit factor"], rows];
+}
 /* Sunday first, as the calendar and the gold week run. Saturday only appears
    if something was actually logged on one. */
 function byWeekday(T){
@@ -1538,7 +1626,8 @@ function renderAnalytics(){
   var avgW=wins.length? wins.reduce(function(a,t){return a+t.c.pnl;},0)/wins.length : null, avgL=losses.length? losses.reduce(function(a,t){return a+t.c.pnl;},0)/losses.length : null;
   var avgR= rs.length? rs.reduce(function(a,b){return a+b;},0)/rs.length : null;
   function tile(l,v,s,cls){ return '<div class="tile"><div class="l">'+l+'</div><div class="v '+(cls||"")+'">'+v+'</div><div class="s">'+(s||"&nbsp;")+'</div></div>'; }
-  h+='<div class="tiles">'+tile("Net P&L",fmtUSD(net),"",net>0.004?"go":net<-0.004?"bad":"")+tile("Trades",String(T.length),wins.length+" win · "+losses.length+" loss")+
+  var feesPaid=T.reduce(function(a,t){ return a+t.c.fees; },0);
+  h+='<div class="tiles">'+tile("Net P&L",fmtUSD(net),feesPaid>0.004? "after "+fmtUSD(feesPaid)+" fees" : "",net>0.004?"go":net<-0.004?"bad":"")+tile("Trades",String(T.length),wins.length+" win · "+losses.length+" loss")+
      tile("Win rate",(wins.length+losses.length)? Math.round(wins.length/(wins.length+losses.length)*100)+"%" : "—","n = "+(wins.length+losses.length))+
      tile("Average win",fmtUSD(avgW),wins.length+" trades","go")+tile("Average loss",fmtUSD(avgL),losses.length+" trades","bad")+tile("Average R",rs.length? fmtR(avgR) : "—","n = "+rs.length, avgR>0.004?"go":avgR<-0.004?"bad":"");
   var pf=perf(T), now=pf.nowN+" "+(pf.nowK==="win"?"win":pf.nowK==="loss"?"loss":"breakeven")+(pf.nowN===1||pf.nowK==="be"?"":pf.nowK==="loss"?"es":"s");
@@ -1557,6 +1646,8 @@ function renderAnalytics(){
   P.forEach(function(p){ h+='<div class="chartp'+(p.wide?" wide":"")+'"><p class="q">'+esc(p.q)+'</p>'+(p.r? p.r.svg+(p.r.legend||"")+'<p class="readout">'+p.r.readout+'</p><details><summary>Show as table</summary>'+tableHTML(p.r.table)+'</details>' : '<div class="empty">'+esc(p.need||"Not enough trades yet.")+'</div>')+'</div>'; });
   var ev=exitsVsPlan(T);
   h+='<div class="chartp"><p class="q">Exits against the plan</p>'+(ev? tableHTML(ev.table)+'<p class="readout">'+ev.readout+'</p>' : '<div class="empty">Needs trades with a stop and a target.</div>')+'</div>';
+  var bm=byMind(T);
+  h+='<div class="chartp"><p class="q">By state of mind</p>'+(bm? tableHTML(bm)+'<p class="readout">How you felt going in, as tagged when you logged it. Compare the profit factor of Planned against the rest.</p>' : '<div class="empty">Tag your state of mind when you log a trade and this fills in.</div>')+'</div>';
   h+='<div class="chartp"><p class="q">By day of the week</p>'+tableHTML(byWeekday(T))+'<p class="readout">Days use the date and time on each trade.</p></div>';
   h+='<div class="chartp"><p class="q">Breakdown</p>'+tableHTML(breakdown(T))+'</div>';
   if(M.length||mOpen){
@@ -1633,12 +1724,14 @@ function cleanTrade(t){
   if(setup && FIXED_DIR[setup] && dir && FIXED_DIR[setup]!==dir) setup=null;
   return {
     id:t.id, dt:t.dt,
+    exitDt: ISO_DT.test(t.exitDt||"")? t.exitDt : null,
     instrument: (typeof t.instrument==="string" && INSTR[t.instrument])? t.instrument : "MGC",
     setup:setup,
+    mindset: (typeof t.mindset==="string" && MIND_LABEL[t.mindset])? t.mindset : null,
     direction:dir,
     missed: t.missed===true,
     entry:cleanNum(t.entry), stop:cleanNum(t.stop), target:cleanNum(t.target), exit:cleanNum(t.exit),
-    contracts:cleanNum(t.contracts), pnlOverride:cleanNum(t.pnlOverride),
+    contracts:cleanNum(t.contracts), fees:(cleanNum(t.fees)>0? t.fees : null), pnlOverride:cleanNum(t.pnlOverride),
     notes: typeof t.notes==="string"? t.notes.slice(0,20000) : "",
     aiTags:tags, aiAt:cleanNum(t.aiAt),
     createdAt:cleanNum(t.createdAt)||now, updatedAt:cleanNum(t.updatedAt)||now,
@@ -1648,7 +1741,7 @@ function cleanTrade(t){
 function blobToDataURL(b){ return new Promise(function(res,rej){ var r=new FileReader(); r.onload=function(){res(r.result);}; r.onerror=function(){rej(r.error);}; r.readAsDataURL(b); }); }
 function doExport(withImages){
   var started=Date.now(), N=numbers();
-  var trades=sortedTrades().map(function(t){ var c=calc(t); return Object.assign({}, t, {_calc:{number:N.get(t.id), outcome:c.outcome, pnl:isNum(c.pnl)?round(c.pnl,2):null, resultR:isNum(c.R)?round(c.R,3):null, plannedRR:isNum(c.plannedRR)?round(c.plannedRR,2):null, stopTicks:c.stopTicks, dayType:c.sunday?"Sunday reopen":"Weekday"}}); });
+  var trades=sortedTrades().map(function(t){ var c=calc(t); return Object.assign({}, t, {_calc:{number:N.get(t.id), outcome:c.outcome, pnl:isNum(c.pnl)?round(c.pnl,2):null, resultR:isNum(c.R)?round(c.R,3):null, plannedRR:isNum(c.plannedRR)?round(c.plannedRR,2):null, stopTicks:c.stopTicks, dayType:c.sunday?"Sunday reopen":"Weekday", grossPnl:isNum(c.gross)?round(c.gross,2):null, fees:round(c.fees,2), heldMinutes:c.heldMin}}); });
   var head={format:EXPORT_FORMAT, version:1, exportedAt:new Date(started).toISOString(), includesImages:!!withImages, settings:settings()};
   var parts=[JSON.stringify(head,null,2).replace(/\n}$/, ',\n  "trades": '), JSON.stringify(trades,null,2)];
   var chain=Promise.resolve();
@@ -1742,8 +1835,10 @@ function renderData(){
      '<p class="tiny faint" style="margin-bottom:0">'+(cloudOn()? 'This is the local cache. The database is the real copy, so clearing this browser costs you nothing as long as you can sign back in.' : 'The data belongs to the page\'s address: opening the file from disk and from a website gives two separate journals. Always open it the same way, in Chrome or Edge, in a normal window.')+'</p></div>';
   h+='<div class="panel"><h4>Defaults for a new trade</h4><div class="fgrid"><div class="f"><label for="setInst">Instrument</label><select id="setInst" data-set="instrument">'+Object.keys(INSTR).map(function(k){ return '<option'+(st.instrument===k?" selected":"")+'>'+k+'</option>'; }).join("")+'</select></div>'+
      '<div class="f"><label for="setCtr">Contracts</label><input class="num s" id="setCtr" data-set="contracts" value="'+st.contracts+'" inputmode="numeric"></div>'+
-     '<div class="f"><label for="setRisk">Risk per trade $</label><input class="num" id="setRisk" data-set="riskUsd" value="'+(isNum(st.riskUsd)?st.riskUsd:"")+'" inputmode="decimal" placeholder="off"></div></div>'+
-     '<p class="tiny faint" style="margin-bottom:0">A new trade starts with the last trade\'s instrument and contracts; these apply when there isn\'t one. With a risk per trade set, contracts are sized from the entry and stop instead, rounded down. Leave it empty to turn that off.</p></div></div>';
+     '<div class="f"><label for="setRisk">Risk per trade $</label><input class="num" id="setRisk" data-set="riskUsd" value="'+(isNum(st.riskUsd)?st.riskUsd:"")+'" inputmode="decimal" placeholder="off"></div>'+
+     '<div class="f"><label for="setFee">Fees per contract $</label><input class="num" id="setFee" data-set="feePerCtr" value="'+(isNum(st.feePerCtr)?st.feePerCtr:"")+'" inputmode="decimal" placeholder="none"></div></div>'+
+     '<p class="tiny faint" style="margin-bottom:0">A new trade starts with the last trade\'s instrument and contracts; these apply when there isn\'t one. With a risk per trade set, contracts are sized from the entry and stop instead, rounded down. Leave it empty to turn that off.</p>'+
+     '<p class="tiny faint" style="margin-bottom:0">Fees per contract is the round trip — commission and exchange fees, in and out. A new trade fills its Fees from it, so every P&amp;L is net. Changing it later leaves trades already saved as they are.</p></div></div>';
   if(cloudOn()) h+='<div class="panel"><h4>Refresh this device</h4><p class="tiny muted" style="margin-top:0">Throws away this browser\'s cached copy and downloads everything again from the database. Nothing is deleted anywhere else — use it if this device looks out of step.</p><button class="btn" data-d="recache">Re-download everything</button></div>';
   h+='<div class="panel warn"><h4>Reset</h4><p class="tiny" style="margin-top:0">'+(cloudOn()? 'Deletes every trade and screenshot <b>everywhere</b> — this browser, the database, and every other device you have signed in. Can\'t be undone; export first.' : 'Deletes every trade and screenshot in this browser. Can\'t be undone — export first.')+'</p><button class="btn danger" data-d="reset">Delete everything…</button></div>';
   host.innerHTML=h;
@@ -1767,15 +1862,17 @@ function bindData(){
     if(e.target.id==="importFile"&&e.target.files[0]){ doImport(e.target.files[0]); e.target.value=""; return; }
     var k=e.target.dataset.set; if(!k) return;
     var val = k==="contracts"? Math.round(parseNum(e.target.value)||0)
-            : k==="riskUsd"? parseNum(e.target.value)
+            : (k==="riskUsd"||k==="feePerCtr")? parseNum(e.target.value)
             : k==="playbook"? String(e.target.value||"").slice(0,8000)   /* the function truncates at the same length */
             : e.target.value;
     if(k==="contracts"&&!(val>0)){ e.target.classList.add("flag"); return; }
     /* empty turns sizing off; anything else has to be a positive number */
-    if(k==="riskUsd"&&(val===null? String(e.target.value).trim()!=="" : !(val>0))){ e.target.classList.add("flag"); return; }
+    if((k==="riskUsd"||k==="feePerCtr")&&(val===null? String(e.target.value).trim()!=="" : !(val>0))){ e.target.classList.add("flag"); return; }
     e.target.classList.remove("flag");
     var o={}; o[k]=val; saveMeta("settings", Object.assign({}, S.meta.settings||{}, o)).then(function(){ toast("Saved.");
-      if(k==="riskUsd" && form && $("#in-contracts")){ refreshCtrLabel(); applyAutoSize(); refreshResults(); } }).catch(function(){});
+      if(k==="riskUsd" && form && $("#in-contracts")){ refreshCtrLabel(); applyAutoSize(); refreshResults(); }
+      /* the form on screen shows "auto" against Fees only when there is a rate behind it */
+      if(k==="feePerCtr" && form && isLogTab(curTab)) renderTrades(); }).catch(function(){});
   });
 }
 /* Export, import, storage and the destructive buttons are things you touch a few
@@ -1866,15 +1963,15 @@ function setSyncChip(state, detail){
 }
 
 function toRow(t){
-  return {id:t.id, user_id:uid(), dt:t.dt, instrument:t.instrument, setup:t.setup, direction:t.direction, missed:!!t.missed,
-          entry:t.entry, stop:t.stop, target:t.target, exit:t.exit, contracts:t.contracts,
+  return {id:t.id, user_id:uid(), dt:t.dt, exit_dt:t.exitDt||null, instrument:t.instrument, setup:t.setup, mindset:t.mindset||null, direction:t.direction, missed:!!t.missed,
+          entry:t.entry, stop:t.stop, target:t.target, exit:t.exit, contracts:t.contracts, fees:isNum(t.fees)? t.fees : null,
           pnl_override:t.pnlOverride, notes:t.notes||"", screenshots:t.screenshots||[],
           ai_tags:t.aiTags||[], ai_at:t.aiAt||null,
           created_at:t.createdAt||null, updated_at:t.updatedAt||Date.now(), deleted:!!t.deleted};
 }
 function fromRow(r){
-  return {id:r.id, dt:r.dt, instrument:r.instrument, setup:r.setup, direction:r.direction, missed:!!r.missed,
-          entry:r.entry, stop:r.stop, target:r.target, exit:r.exit, contracts:r.contracts,
+  return {id:r.id, dt:r.dt, exitDt:ISO_DT.test(r.exit_dt||"")? r.exit_dt : null, instrument:r.instrument, setup:r.setup, mindset:MIND_LABEL[r.mindset]? r.mindset : null, direction:r.direction, missed:!!r.missed,
+          entry:r.entry, stop:r.stop, target:r.target, exit:r.exit, contracts:r.contracts, fees:isNum(r.fees)? r.fees : (r.fees!=null && isFinite(+r.fees)? +r.fees : null),
           pnlOverride:r.pnl_override, notes:r.notes||"", screenshots:r.screenshots||[],
           aiTags:Array.isArray(r.ai_tags)? r.ai_tags : [], aiAt:r.ai_at||null,
           createdAt:r.created_at, updatedAt:r.updated_at, deleted:!!r.deleted};
@@ -2192,7 +2289,10 @@ function journalText(){
 
   out+=aiGroup("BY SETUP", CODES.map(function(k){ return [k, T.filter(function(t){return t.setup===k;})]; })
         .concat([["(unlabelled)", T.filter(function(t){ return !t.setup; })]]),
-        "a setup is only set where the notes said so");
+        "picked by the trader when logging, or read from the notes where they said so");
+  out+=aiGroup("BY STATE OF MIND AT ENTRY", MINDS.map(function(m){ return [m[1], T.filter(function(t){ return t.mindset===m[0]; })]; })
+        .concat([["(not recorded)", T.filter(function(t){ return !MIND_LABEL[t.mindset]; })]]),
+        "tagged by the trader at the time of logging");
   out+=aiGroup("BY TAG", AI_TAGS.map(function(k){ return [k, T.filter(function(t){ return (t.aiTags||[]).indexOf(k)>=0; })]; }),
         "these overlap — one trade can carry several, and untagged trades are in none of them");
   out+=aiGroup("BY DIRECTION", [["long",T.filter(function(t){return t.direction==="long";})],["short",T.filter(function(t){return t.direction==="short";})]]);
@@ -2218,7 +2318,8 @@ function journalText(){
          " | entry "+fmtP(t.entry)+" stop "+fmtP(t.stop)+" target "+fmtP(t.target)+" exit "+fmtP(t.exit)+
          " | "+aUSD(c.pnl)+" | "+aR(c.R)+" | planned "+(isNum(c.plannedRR)?c.plannedRR.toFixed(2)+"RR":"n/a")+
          " | stop "+(isNum(c.stopTicks)?c.stopTicks+" ticks":"n/a")+" | "+(c.outcome||"?")+
-         " | setup "+(t.setup||"none")+" | tags "+((t.aiTags||[]).join(",")||"none")+"\n";
+         " | setup "+(t.setup||"none")+" | mind "+(MIND_LABEL[t.mindset]||"n/a")+" | tags "+((t.aiTags||[]).join(",")||"none")+
+         (c.fees? " | fees "+aUSD(-c.fees) : "")+(isNum(c.heldMin)? " | held "+c.heldMin+"m" : "")+"\n";
     var nt=(t.notes||"").trim();
     if(nt) s+="   notes: "+(nt.length>700? nt.slice(0,700)+" […]" : nt).replace(/\n+/g," / ")+"\n";
     /* never send nothing: one oversized trade still goes, budget or not */
@@ -2274,7 +2375,8 @@ function tagTrades(){
         if(setup && FIXED_DIR[setup] && t.direction && FIXED_DIR[setup]!==t.direction) setup=null;
         var tags=(Array.isArray(r.tags)? r.tags : []).filter(function(x){ return AI_TAGS.indexOf(x)>=0; });
         tags=tags.filter(function(x,i){ return tags.indexOf(x)===i; });
-        changed.push(Object.assign({}, t, {setup:setup, aiTags:tags, aiAt:now, updatedAt:now}));
+        /* a setup you picked in the form is yours; the labeller only fills a blank one */
+        changed.push(Object.assign({}, t, {setup:t.setup||setup, aiTags:tags, aiAt:now, updatedAt:now}));
       });
       if(!changed.length) return 0;
       return write(function(tx){
