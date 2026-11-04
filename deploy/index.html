@@ -1848,11 +1848,19 @@ function doImport(file){
         m.addEventListener("cancel",function(){ dec[c.imp.id]="local"; res(); });
       }); }); }, Promise.resolve()).then(function(){
       var use=adds.concat(conflicts.filter(function(c){ return dec[c.imp.id]==="imp"; }).map(function(c){ return c.imp; })), ids={}; use.forEach(function(t){ ids[t.id]=1; });
+      /* With sync on, an imported trade has to go up like any other edit. It used
+         to be written without the dirty flag, so it stayed in this browser and
+         never reached the database or your other devices. It also needs a fresh
+         edit time: other devices only fetch rows newer than the newest they have
+         seen, and a file's trades carry the time they were last edited, often
+         months ago — so they would be skipped there even once uploaded. Tags read
+         from unchanged notes stay current rather than turning stale. */
+      if(cloudOn()){ var stamp=Date.now(); use=use.map(function(t){ return Object.assign({}, t, {updatedAt:stamp, aiAt:(isNum(t.aiAt) && t.aiAt>=(t.updatedAt||0))? stamp : t.aiAt}); }); }
       var imgs=Array.isArray(data.images)? data.images : [];
       return write(function(tx){
         var ts=tx.objectStore("trades"), is=tx.objectStore("images");
         conflicts.forEach(function(c){ if(dec[c.imp.id]!=="imp") return; var keep={}; (c.imp.screenshots||[]).forEach(function(s){ keep[s.id]=1; }); (c.local.screenshots||[]).forEach(function(s){ if(!keep[s.id]) is.delete(s.id); }); });
-        use.forEach(function(t){ ts.put(t); });
+        use.forEach(function(t){ ts.put(cloudOn()? Object.assign({}, t, {_dirty:1}) : t); });
         imgs.forEach(function(im){
           if(!im || !ids[im.tradeId] || !im.data) return;
           if(typeof im.id!=="string" || !SAFE_ID.test(im.id)) return;   /* the id becomes a storage path */
@@ -1863,6 +1871,7 @@ function doImport(file){
         var mine=setupList(), add=(Array.isArray(data.setups)? data.setups : []).map(cleanSetup).filter(function(s){ return s && !hasSetup(mine,s) && (mine.push(s), true); });
         if(add.length) saveSetups(mine.slice(0,SETUP_MAX_N)).catch(function(){});
         use.forEach(function(t){ S.trades.set(t.id,t); }); clearBanner("import"); renderCurrent(); refreshExportChip();
+        if(cloudOn() && use.length) syncNow();
         toast("Import: "+adds.length+" added, "+(use.length-adds.length)+" replaced, "+(conflicts.length-(use.length-adds.length))+" kept, "+same+" identical"+(skipped?", "+skipped+" unreadable":"")+(data.includesImages?"":" · file had no images")); });
     }).catch(function(e){ showBanner("import","Import failed, nothing changed: "+esc(e&&e.message||e)); });
   };
