@@ -251,11 +251,20 @@ kbd{font-family:var(--mono);font-size:10.5px;padding:1px 5px;border:1px solid va
 .thumbs .t{position:relative;border:1px solid var(--line-soft);border-radius:var(--r-sm);overflow:hidden;background:var(--surface)}
 .thumbs .t img{display:block;height:124px;max-width:300px;object-fit:cover;cursor:zoom-in}
 .paste .thumbs .t img{height:120px;width:auto;max-width:260px}
-/* one-tap pickers that may hold a dozen choices: they wrap instead of overflowing */
-.seg.wrap{flex-wrap:wrap;max-width:100%}
+/* one-tap pickers that may hold a dozen choices: they wrap instead of overflowing.
+   Not ".wrap": that is the page container (margin:0 auto) and centres the group. */
+.seg.segwrap{flex-wrap:wrap;max-width:100%}
 #in-notes{min-height:64px}
-.seg.wrap button{padding:5px 10px}
-.seg button.code{font-family:var(--mono);font-size:12px}
+.seg.segwrap button{padding:5px 10px}
+/* your own setups: buttons, a × on each in edit mode, and a box to add one */
+.setuprow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.seg .chip{display:inline-flex;align-items:center}
+.seg .chip .sx{padding:5px 7px 5px 3px;color:var(--text-faint);font-size:13px}
+.seg .chip .sx:hover{color:var(--down);background:none}
+.seg button.retired{font-style:italic;color:var(--text-faint)}
+.setupadd{display:inline-flex;align-items:center;gap:6px}
+#setupNew{width:150px;padding:6px 9px;font-size:12.5px}
+.f > .lbl .linkbtn{text-transform:none;letter-spacing:0;font-weight:400;margin-left:6px;font-size:11px}
 .pill.mind{color:var(--text-dim)}
 .pill.mind.planned{color:var(--up)}
 .pill.mind.fomo,.pill.mind.revenge,.pill.mind.impulsive{color:var(--warn)}
@@ -630,8 +639,18 @@ var INSTR = {MGC:{tick:0.10, pv:10}, GC:{tick:0.10, pv:100}};
    off until supabase/functions/ai is deployed — SETUP.md, "The AI features".
    Flip this to true to bring all of them back; nothing else has to change. */
 var AI_ON = false;
-var CODES = ["P1","P2","P3","P4","b1","b2","b3","b4","D1","D2"];
-var FIXED_DIR = {P1:"long",P2:"long",P3:"short",P4:"short",b1:"short",b2:"short",b3:"long",b4:"long"};
+/* Setups are yours: a list you add to and take names off, kept in
+   S.meta.setups as {list, at, dirty} and synced to the user_setups table so
+   every device shows the same buttons. A trade stores its setup as plain
+   text, so taking a name off the list never touches a trade already logged. */
+var SETUP_MAX_LEN=24, SETUP_MAX_N=40;
+function cleanSetup(s){ if(typeof s!=="string") return null; s=s.replace(/\s+/g," ").trim().slice(0,SETUP_MAX_LEN); return s||null; }
+function setupList(){ var m=S.meta.setups; return (m && Array.isArray(m.list))? m.list.slice() : []; }
+function hasSetup(list,s){ var k=String(s).toLowerCase(); return list.some(function(x){ return x.toLowerCase()===k; }); }
+function saveSetups(list){
+  var v={list:list, at:Date.now(), dirty:cloudOn()?1:0};
+  return saveMeta("setups", v).then(function(){ if(cloudOn()) syncNow(); });
+}
 /* The only tags the tagger may answer with. A model free to invent one gives
    you two hundred tags used once each, which can't be counted, charted or
    compared — and counting them is the entire reason they exist. The same list
@@ -682,11 +701,9 @@ function fmtTime(dt){ if(!ISO_DT.test(dt||"")) return "—"; var h=+dt.slice(11,
 function fmtDateTime(dt){ if(!ISO_DT.test(dt||"")) return "—"; return fmtDate(dt.slice(0,10))+" "+fmtTime(dt); }
 /* long or short, or nothing at all — never whatever string is sitting in the field */
 function dirPill(d){ return d==="long"? '<span class="pill long">Long</span>' : d==="short"? '<span class="pill short">Short</span>' : ""; }
-/* Same rule for the two fields a language model writes. These reach innerHTML
-   like the rest, and their values arrive from a model's reply or an import
-   file rather than from a control you built, so only a member of the known
-   list is ever emitted — the string itself is never printed. */
-function setupPill(s){ return CODES.indexOf(s)>=0? '<span class="pill setup">'+s+'</span>' : ""; }
+/* A setup is a name you typed, so it is escaped on the way out like notes are.
+   Tags are still a closed vocabulary and still only ever emitted from it. */
+function setupPill(s){ s=cleanSetup(s); return s? '<span class="pill setup">'+esc(s)+'</span>' : ""; }
 function tagPills(list, max){
   var ok=(Array.isArray(list)? list : []).filter(function(x){ return AI_TAGS.indexOf(x)>=0; });
   if(!ok.length) return "";
@@ -941,14 +958,50 @@ function formFromTrade(t){
   return {id:t.id, dt:t.dt, exitT:ISO_DT.test(t.exitDt||"")? t.exitDt.slice(11,16) : "", instrument:t.instrument, setup:t.setup, mindset:t.mindset||null, direction:t.direction, missed:!!t.missed, entry:t.entry, stop:t.stop, target:t.target, exit:t.exit,
           contracts:t.contracts, ctrAuto:false, fees:isNum(t.fees)? t.fees : null, pnlOverride:t.pnlOverride, notes:t.notes||"", shots:(t.screenshots||[]).map(function(r){ return Object.assign({},r); }), removed:[], dirty:false};
 }
-/* Your setup codes as one-tap buttons. A code that only goes one way says so,
-   and picking it sets the direction to match. Tap the chosen one to clear it. */
-function setupSegHTML(){
-  return '<div class="seg wrap" role="group" aria-label="Setup" id="setupSeg">'+CODES.map(function(k){
-    return '<button type="button" class="code" data-setup="'+k+'" aria-pressed="'+(form.setup===k)+'" aria-label="'+k+(FIXED_DIR[k]?", "+FIXED_DIR[k]+" only":"")+'"'+(FIXED_DIR[k]?' title="'+FIXED_DIR[k]+' only"':' title="either direction"')+'>'+k+'</button>'; }).join("")+'</div>';
+/* Your setups as one-tap buttons, plus a box to add one. Tap the chosen one
+   again to clear it. "Edit list" puts a × on each to take it off the list.
+   A trade being edited whose setup is no longer on the list still shows it,
+   so saving the trade never quietly drops a label it had. */
+var setupEdit=false;
+function setupFieldInner(){
+  var list=setupList(), cur=cleanSetup(form.setup), names=list.slice();
+  if(cur && !hasSetup(list,cur)) names.push(cur);
+  var h='<span class="lbl">Setup'+(list.length? ' <button type="button" class="linkbtn" data-a="setupedit" aria-pressed="'+setupEdit+'">'+(setupEdit?"done":"edit list")+'</button>' : '')+'</span><div class="setuprow">';
+  if(names.length){
+    h+='<div class="seg segwrap'+(setupEdit?" editing":"")+'" role="group" aria-label="Setup" id="setupSeg">'+names.map(function(n){
+      var on=cur===n, retired=!hasSetup(list,n);
+      var b='<button type="button" data-setup="'+esc(n)+'" aria-pressed="'+on+'"'+(retired?' class="retired" title="Not on your list any more. Kept on this trade."':'')+'>'+esc(n)+'</button>';
+      return (setupEdit && !retired)? '<span class="chip">'+b+'<button type="button" class="sx" data-setup-rm="'+esc(n)+'" aria-label="Take '+esc(n)+' off your setups" title="Take off the list. Trades already tagged keep it.">×</button></span>' : b;
+    }).join("")+'</div>';
+  }
+  h+='<span class="setupadd"><input class="txt" id="setupNew" maxlength="'+SETUP_MAX_LEN+'" autocomplete="off" placeholder="'+(list.length? "New setup" : "Add your first setup")+'" aria-label="New setup name"><button type="button" class="btn sm" data-a="setupadd">Add</button></span></div>';
+  return h;
+}
+function refreshSetupField(focusNew){
+  var el=$("#setupField"); if(!el) return;
+  el.innerHTML=setupFieldInner();
+  if(focusNew){ var i=$("#setupNew"); if(i) i.focus(); }
+}
+function addSetupFromBox(){
+  var i=$("#setupNew"), name=cleanSetup(i&&i.value); if(!name){ if(i) i.focus(); return; }
+  var list=setupList(), hit=list.filter(function(x){ return x.toLowerCase()===name.toLowerCase(); })[0];
+  if(!hit){
+    if(list.length>=SETUP_MAX_N){ toast("That's "+SETUP_MAX_N+" setups — take one off before adding another.", true); return; }
+    list.push(name); hit=name;
+    saveSetups(list).then(function(){ toast("Added “"+name+"” to your setups."); }).catch(function(){});
+  }
+  form.setup=hit; form.dirty=true; refreshSetupField(true);
+}
+function removeSetup(name){
+  var list=setupList().filter(function(x){ return x!==name; });
+  /* a new trade loses the pick; a logged trade keeps its label, shown as retired */
+  if(form && !form.id && form.setup===name) form.setup=null;
+  saveSetups(list).then(function(){ toast("Took “"+name+"” off your setups. Trades already tagged keep it."); refreshSetupField(); }).catch(function(){});
+  if(!list.length) setupEdit=false;
+  refreshSetupField();
 }
 function mindSegHTML(){
-  return '<div class="seg wrap" role="group" aria-label="State of mind" id="mindSeg">'+MINDS.map(function(m){
+  return '<div class="seg segwrap" role="group" aria-label="State of mind" id="mindSeg">'+MINDS.map(function(m){
     return '<button type="button" data-mind="'+m[0]+'" aria-pressed="'+(form.mindset===m[0])+'">'+m[1]+'</button>'; }).join("")+'</div>';
 }
 /* re-size when entry, stop or instrument change; typing a size yourself turns this off */
@@ -1022,7 +1075,7 @@ function renderTrades(){
      numIn("fees","Fees $",{s:1,opt:isNum(af)?"auto":"",ph:isNum(af)?af.toFixed(2):"0"})+
      numIn("pnlOverride","Net P&L $",{opt:"auto",ph:isNum(c.calcPnl)?c.calcPnl.toFixed(2):""})+
      '</div><div class="fgrid">'+
-     '<div class="f"><span class="lbl">Setup</span>'+setupSegHTML()+'</div>'+
+     '<div class="f" id="setupField">'+setupFieldInner()+'</div>'+
      '<div class="f"><span class="lbl">State of mind</span>'+mindSegHTML()+'</div>'+
      '</div><div class="fgrid"><div class="f" style="flex:1"><label for="in-notes">Notes <span class="opt">a sentence or two</span></label><textarea id="in-notes" data-f="notes" rows="2" placeholder="Why you took it, and what you\'d do differently">'+esc(form.notes)+'</textarea></div></div>';
   h+='<div class="paste'+(form.shots.length>1?" many":"")+'" id="pasteZone" tabindex="0" aria-label="Screenshot, optional: paste with Ctrl+V, drop an image, or click to choose">'+shotsInner()+'<input type="file" id="fileIn" accept="image/*" multiple hidden></div>';
@@ -1151,7 +1204,7 @@ function saveTrade(){
      to get the same answer is a request you paid for. The setup is yours now,
      picked in the form, so it stays whatever you left it as. */
   var notes=(form.notes||"").trim(), kept = existing && (existing.notes||"")===notes;
-  var setup= CODES.indexOf(form.setup)>=0 && !(FIXED_DIR[form.setup] && FIXED_DIR[form.setup]!==form.direction)? form.setup : null;
+  var setup= cleanSetup(form.setup);
   var t={id:form.id||uuid(), dt:form.dt, exitDt:ft.exitDt, instrument:form.instrument, setup:setup, mindset:MIND_LABEL[form.mindset]? form.mindset : null, direction:form.direction, missed:!!form.missed, entry:form.entry, stop:form.stop, target:form.target, exit:form.exit,
          contracts:form.contracts, fees:isNum(ft.fees)&&ft.fees>0? ft.fees : null, pnlOverride:form.pnlOverride, notes:notes, createdAt: existing? existing.createdAt : now, updatedAt: now,
          aiTags: kept? (existing.aiTags||[]) : [], aiAt: kept? existing.aiAt : null,
@@ -1267,13 +1320,10 @@ function bindTrades(){
   v.addEventListener("click", function(e){
     var rm=e.target.closest("[data-rm]"); if(rm){ e.stopPropagation(); var s=form.shots.splice(+rm.dataset.rm,1)[0]; if(s && !s.blob) form.removed.push(s.id); form.dirty=true; var z=$("#pasteZone"), fi=$("#fileIn"); z.className="paste"+(form.shots.length>1?" many":""); z.innerHTML=shotsInner(); z.appendChild(fi); hydrate(z); return; }
     var ms=e.target.closest("#missSeg button"); if(ms){ form.missed=ms.dataset.k==="missed"; form.dirty=true; renderTrades(); return; }
-    var dir=e.target.closest("#dirSeg button"); if(dir){ form.direction=dir.dataset.v; form.dirty=true; $$("#dirSeg button").forEach(function(b){ b.setAttribute("aria-pressed", b===dir); });
-      /* a one-way setup can't survive the trade turning the other way */
-      if(form.setup && FIXED_DIR[form.setup] && FIXED_DIR[form.setup]!==form.direction){ form.setup=null; $$("#setupSeg button").forEach(function(b){ b.setAttribute("aria-pressed","false"); }); }
-      refreshResults(); return; }
-    var su=e.target.closest("#setupSeg button"); if(su){ var k=su.dataset.setup; form.setup= form.setup===k? null : k; form.dirty=true;
-      $$("#setupSeg button").forEach(function(b){ b.setAttribute("aria-pressed", b.dataset.setup===form.setup); });
-      if(form.setup && FIXED_DIR[form.setup] && form.direction!==FIXED_DIR[form.setup]){ form.direction=FIXED_DIR[form.setup]; $$("#dirSeg button").forEach(function(b){ b.setAttribute("aria-pressed", b.dataset.v===form.direction); }); refreshResults(); }
+    var dir=e.target.closest("#dirSeg button"); if(dir){ form.direction=dir.dataset.v; form.dirty=true; $$("#dirSeg button").forEach(function(b){ b.setAttribute("aria-pressed", b===dir); }); refreshResults(); return; }
+    var srm=e.target.closest("[data-setup-rm]"); if(srm){ removeSetup(srm.dataset.setupRm); return; }
+    var su=e.target.closest("#setupSeg [data-setup]"); if(su){ var k=su.dataset.setup; form.setup= form.setup===k? null : k; form.dirty=true;
+      $$("#setupSeg [data-setup]").forEach(function(b){ b.setAttribute("aria-pressed", b.dataset.setup===form.setup); });
       return; }
     var mi=e.target.closest("#mindSeg button"); if(mi){ var mk=mi.dataset.mind; form.mindset= form.mindset===mk? null : mk; form.dirty=true;
       $$("#mindSeg button").forEach(function(b){ b.setAttribute("aria-pressed", b.dataset.mind===form.mindset); }); return; }
@@ -1284,6 +1334,8 @@ function bindTrades(){
       else if(act==="delete") deleteTrade();
       else if(act==="unfilter"){ dayFilter=null; renderTrades(); }
       else if(act==="ctrauto"){ form.ctrAuto=true; applyAutoSize(); refreshCtrLabel(); refreshResults(); }
+      else if(act==="setupadd") addSetupFromBox();
+      else if(act==="setupedit"){ setupEdit=!setupEdit; refreshSetupField(); }
       else if(act==="cols"){ colsOpen=!colsOpen; renderTrades(); }
       else if(act==="colsall"){ saveMeta("hiddenCols",{}).catch(function(){}); renderTrades(); }
       return; }
@@ -1292,6 +1344,9 @@ function bindTrades(){
     var tr=e.target.closest("tr[data-id]"); if(tr) viewTrade(tr.dataset.id);
   });
   v.addEventListener("keydown", function(e){
+    /* Enter in the new-setup box adds it; Ctrl+Enter still saves the trade */
+    if(e.target.id==="setupNew" && e.key==="Enter" && !e.ctrlKey && !e.metaKey){ e.preventDefault(); addSetupFromBox(); return; }
+    if(e.target.id==="setupNew" && e.key==="Escape"){ e.target.value=""; return; }
     if(e.target.closest("#dirSeg") && (e.key==="l"||e.key==="L"||e.key==="s"||e.key==="S")){ e.preventDefault(); $('#dirSeg [data-v="'+(e.key.toLowerCase()==="l"?"long":"short")+'"]').click(); return; }
     if(e.target.id==="pasteZone" && (e.key==="Enter"||e.key===" ")){ e.preventDefault(); $("#fileIn").click(); return; }
     var tr=e.target.closest("tr[data-id]"); if(tr && e.key==="Enter") viewTrade(tr.dataset.id);
@@ -1477,7 +1532,9 @@ function chCumulative(T){
 }
 function bySetup(T){
   var g={}; T.forEach(function(t){ var k=t.setup||"No setup"; var x=g[k]||(g[k]={k:k,n:0,w:0,l:0,pnl:0}); x.n++; x.pnl+=t.c.pnl; if(t.c.outcome==="win") x.w++; if(t.c.outcome==="loss") x.l++; });
-  return CODES.concat(["No setup"]).filter(function(k){ return g[k]; }).map(function(k){ return g[k]; });
+  /* your list's order first, then any name only old trades still carry, then the untagged */
+  var list=setupList(), extra=Object.keys(g).filter(function(k){ return k!=="No setup" && list.indexOf(k)<0; }).sort();
+  return list.concat(extra,["No setup"]).filter(function(k){ return g[k]; }).map(function(k){ return g[k]; });
 }
 function chSetupPnl(T){
   var rows=bySetup(T), F=frame(CW.half,Math.max(120,rows.length*30+20),[10,120,10,64]), gap=(F.y1-F.y0)/rows.length, bh=Math.min(16,gap-8);
@@ -1727,11 +1784,9 @@ function cleanTrade(t){
      yours. An unknown tag here would go on to be counted, charted and shown. */
   var tags=(Array.isArray(t.aiTags)? t.aiTags : []).filter(function(x){ return AI_TAGS.indexOf(x)>=0; }).slice(0,AI_TAGS.length);
   var dir = DIRECTIONS[t.direction]? t.direction : null;
-  var setup = (typeof t.setup==="string" && CODES.indexOf(t.setup)>=0)? t.setup : null;
-  /* The labeller refuses to put a long-only code on a short trade, and a file
-     has to obey the same rule — otherwise an import is a way round it, and the
-     two setup charts end up counting a trade that cannot be that setup. */
-  if(setup && FIXED_DIR[setup] && dir && FIXED_DIR[setup]!==dir) setup=null;
+  /* a setup is free text now: kept as a short trimmed string and escaped
+     wherever it is shown, like the notes */
+  var setup = cleanSetup(t.setup);
   return {
     id:t.id, dt:t.dt,
     exitDt: ISO_DT.test(t.exitDt||"")? t.exitDt : null,
@@ -1752,7 +1807,7 @@ function blobToDataURL(b){ return new Promise(function(res,rej){ var r=new FileR
 function doExport(withImages){
   var started=Date.now(), N=numbers();
   var trades=sortedTrades().map(function(t){ var c=calc(t); return Object.assign({}, t, {_calc:{number:N.get(t.id), outcome:c.outcome, pnl:isNum(c.pnl)?round(c.pnl,2):null, resultR:isNum(c.R)?round(c.R,3):null, plannedRR:isNum(c.plannedRR)?round(c.plannedRR,2):null, stopTicks:c.stopTicks, dayType:c.sunday?"Sunday reopen":"Weekday", grossPnl:isNum(c.gross)?round(c.gross,2):null, fees:round(c.fees,2), heldMinutes:c.heldMin}}); });
-  var head={format:EXPORT_FORMAT, version:1, exportedAt:new Date(started).toISOString(), includesImages:!!withImages, settings:settings()};
+  var head={format:EXPORT_FORMAT, version:1, exportedAt:new Date(started).toISOString(), includesImages:!!withImages, settings:settings(), setups:setupList()};
   var parts=[JSON.stringify(head,null,2).replace(/\n}$/, ',\n  "trades": '), JSON.stringify(trades,null,2)];
   var chain=Promise.resolve();
   if(withImages){
@@ -1803,7 +1858,11 @@ function doImport(file){
           if(typeof im.id!=="string" || !SAFE_ID.test(im.id)) return;   /* the id becomes a storage path */
           var bin=atob(String(im.data).split(",")[1]||""), arr=new Uint8Array(bin.length); for(var i=0;i<bin.length;i++) arr[i]=bin.charCodeAt(i);
           is.put({id:im.id, tradeId:im.tradeId, blob:new Blob([arr],{type:im.type||"image/jpeg"}), type:im.type||"image/jpeg", w:im.w, h:im.h, bytes:im.bytes, at:im.at}); });
-      }, "The import").then(function(){ use.forEach(function(t){ S.trades.set(t.id,t); }); clearBanner("import"); renderCurrent(); refreshExportChip();
+      }, "The import").then(function(){
+        /* names from the file's setup list join yours; nothing on yours is taken off */
+        var mine=setupList(), add=(Array.isArray(data.setups)? data.setups : []).map(cleanSetup).filter(function(s){ return s && !hasSetup(mine,s) && (mine.push(s), true); });
+        if(add.length) saveSetups(mine.slice(0,SETUP_MAX_N)).catch(function(){});
+        use.forEach(function(t){ S.trades.set(t.id,t); }); clearBanner("import"); renderCurrent(); refreshExportChip();
         toast("Import: "+adds.length+" added, "+(use.length-adds.length)+" replaced, "+(conflicts.length-(use.length-adds.length))+" kept, "+same+" identical"+(skipped?", "+skipped+" unreadable":"")+(data.includesImages?"":" · file had no images")); });
     }).catch(function(e){ showBanner("import","Import failed, nothing changed: "+esc(e&&e.message||e)); });
   };
@@ -1824,12 +1883,12 @@ function renderData(){
   }
   if(AI_ON && cloudOn()){
     var todo=needsTags().length, pb=playbook(), why=aiWhyNot();
-    var dirHint=CODES.map(function(k){ return k+(FIXED_DIR[k]?" ("+FIXED_DIR[k]+" only)":""); }).join(" · ");
+    var dirHint=setupList().join(" · ")||"none yet — add them from the Setup field when you log a trade";
     h+='<div class="panel"><h4>AI labelling</h4>'+
       '<p class="tiny muted" style="margin-top:0">Reads the notes you already wrote and puts them into a fixed vocabulary, so the same thing gets the same name every time and can be counted. It reads your notes back to you — it does not judge the trade, and it never writes a label the notes don\'t support.</p>'+
       '<div class="f"><label for="aiPlay">Your setups <span class="opt">one per line — the labeller only knows what you tell it here</span></label>'+
       '<textarea id="aiPlay" data-set="playbook" rows="6" placeholder="P1 — long. Sweep of the Asian low, then reclaim.&#10;P3 — short. Failed breakout above the overnight high.&#10;D1 — either. Discretionary, outside the plan.">'+esc(pb)+'</textarea></div>'+
-      '<p class="tiny faint">Codes: <span class="mono">'+esc(dirHint)+'</span>. A code with a direction is only ever applied to a trade going that way. Leave this empty and every setup comes back unlabelled — there is nothing for the labeller to match against.</p>'+
+      '<p class="tiny faint">Your setups: <span class="mono">'+esc(dirHint)+'</span>. The labeller only fills a trade whose setup is blank, and only with a name on this list. Leave the description empty and every setup comes back unlabelled — there is nothing for it to match against.</p>'+
       '<div class="row"><button class="btn'+(todo&&pb?" primary":"")+'" data-d="tag"'+((aiBusy||!todo||why)?" disabled":"")+'>'+
         (todo? "Label "+todo+" trade"+(todo===1?"":"s") : "Nothing to label")+'</button>'+
       '<span class="tiny faint" id="aiTagMsg">'+(why? esc(why) : !todo? "Every trade with notes is labelled." : !pb? "Tags will be found; setups need the list above." : "")+'</span></div>'+
@@ -1935,8 +1994,11 @@ function reCache(){
     quiet(["trades","images","meta"],function(tx){
       tx.objectStore("trades").clear(); tx.objectStore("images").clear();
       tx.objectStore("meta").put({key:"syncWatermark",value:0});
+      /* the setup list comes down again too, unless a change here hasn't gone up yet */
+      var sm=S.meta.setups; if(sm && !sm.dirty) tx.objectStore("meta").put({key:"setups",value:Object.assign({},sm,{at:0})});
     }).then(function(){
       S.meta.syncWatermark=0; S.trades=new Map();
+      if(S.meta.setups && !S.meta.setups.dirty) S.meta.setups=Object.assign({},S.meta.setups,{at:0});
       urlCache.forEach(function(u){ URL.revokeObjectURL(u); }); urlCache.clear();
       return syncNow();
     }).then(function(){ renderCurrent(); toast("Re-downloaded "+S.trades.size+" trade"+(S.trades.size===1?"":"s")+"."); })
@@ -2081,12 +2143,37 @@ function pullRemote(){
 /* A save made while a sync is already running used to be skipped and wait for
    the two-minute poll. Now it books one more pass, run as soon as this one ends. */
 var syncAgain=false;
+/* Your setup list: one row per user in user_setups, newest change wins. A
+   failure here is logged and left for the next pass rather than failing the
+   whole sync — the trades are what must never be held up. */
+function syncSetups(){
+  var m=S.meta.setups||{list:[],at:0,dirty:0};
+  return sb.from("user_setups").select("setups,updated_at").eq("user_id",uid()).maybeSingle().then(function(r){
+    if(r.error) throw r.error;
+    var row=r.data, rat=row? (+row.updated_at||0) : 0;
+    if(row && rat>(m.at||0)){
+      var seen={}, list=(Array.isArray(row.setups)? row.setups : []).map(cleanSetup).filter(function(s){ var k=s&&s.toLowerCase(); if(!s||seen[k]) return false; seen[k]=1; return true; }).slice(0,SETUP_MAX_N);
+      var v={list:list, at:rat, dirty:0};
+      return quiet(["meta"],function(tx){ tx.objectStore("meta").put({key:"setups",value:v}); }).then(function(){ S.meta.setups=v; return true; });
+    }
+    if(!m.dirty) return false;
+    return sb.from("user_setups").upsert({user_id:uid(), setups:m.list, updated_at:m.at}).then(function(r2){
+      if(r2.error) throw r2.error;
+      /* only clear the flag if nothing changed the list while it was going up */
+      var now=S.meta.setups; if(!now || now.at!==m.at) return false;
+      var v=Object.assign({}, now, {dirty:0});
+      return quiet(["meta"],function(tx){ tx.objectStore("meta").put({key:"setups",value:v}); }).then(function(){ S.meta.setups=v; return false; });
+    });
+  }).catch(function(e){ console.warn("Setup list did not sync:", (e&&e.message)||e); return false; });
+}
 function syncNow(){
   if(!cloudOn()||!session) return Promise.resolve(0);
   if(syncing){ syncAgain=true; return Promise.resolve(0); }
   if(!navigator.onLine){ setSyncChip("offline"); return Promise.resolve(0); }
   syncing=true; syncAgain=false; setSyncChip("sync");
   return pushPending().then(pullRemote).then(function(n){
+    return syncSetups().then(function(changed){ if(changed && isLogTab(curTab) && form) refreshSetupField(); return n; });
+  }).then(function(n){
     syncing=false; lastSyncAt=Date.now(); setSyncChip("ok"); clearBanner("cloud");
     /* never redraw the editor out from under a half-typed trade */
     if(n && !(form && form.dirty)) renderCurrent();
@@ -2304,7 +2391,7 @@ function journalText(){
   out+="  Average win "+aUSD(wins.length? wins.reduce(function(a,t){return a+t.c.pnl;},0)/wins.length : null)+
        ", average loss "+aUSD(losses.length? losses.reduce(function(a,t){return a+t.c.pnl;},0)/losses.length : null)+"\n\n";
 
-  out+=aiGroup("BY SETUP", CODES.map(function(k){ return [k, T.filter(function(t){return t.setup===k;})]; })
+  out+=aiGroup("BY SETUP", bySetup(T).filter(function(r){ return r.k!=="No setup"; }).map(function(r){ return [r.k, T.filter(function(t){return t.setup===r.k;})]; })
         .concat([["(unlabelled)", T.filter(function(t){ return !t.setup; })]]),
         "picked by the trader when logging, or read from the notes where they said so");
   out+=aiGroup("BY STATE OF MIND AT ENTRY", MINDS.map(function(m){ return [m[1], T.filter(function(t){ return t.mindset===m[0]; })]; })
@@ -2388,8 +2475,8 @@ function tagTrades(){
         /* The answer is rebuilt the way an imported trade is rebuilt. A setup
            code whose direction contradicts the trade means the notes were not
            describing that setup, whatever the model concluded. */
-        var setup = CODES.indexOf(r.setup)>=0? r.setup : null;
-        if(setup && FIXED_DIR[setup] && t.direction && FIXED_DIR[setup]!==t.direction) setup=null;
+        /* only a name already on your list; the model never adds one */
+        var setup = (typeof r.setup==="string" && setupList().indexOf(r.setup)>=0)? r.setup : null;
         var tags=(Array.isArray(r.tags)? r.tags : []).filter(function(x){ return AI_TAGS.indexOf(x)>=0; });
         tags=tags.filter(function(x,i){ return tags.indexOf(x)===i; });
         /* a setup you picked in the form is yours; the labeller only fills a blank one */

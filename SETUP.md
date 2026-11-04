@@ -27,7 +27,8 @@ A private trading journal. One HTML file, your own database behind it.
 | Win / loss / breakeven | `calc()`; the breakeven band (±R, default 0.2) is in settings as `beR` |
 | Missed trades (kept out of stats) | `taken()`, `missedTrades()`, `numbers()`; needs `supabase/migrations/20260929120000_missed.sql` |
 | Entry form and saving | `renderTrades()`, `saveTrade()` — the Missed tab is the same form and log, switched on `curTab` |
-| Setup and state-of-mind buttons | `setupSegHTML()`, `mindSegHTML()`; the codes are `CODES`, the moods are `MINDS` |
+| Your setup list (add / take off) | `setupFieldInner()`, `addSetupFromBox()`, `removeSetup()`, `setupList()`; synced by `syncSetups()`; needs `supabase/migrations/20261104120000_user_setups.sql` |
+| State-of-mind buttons | `mindSegHTML()`; the moods are `MINDS` |
 | Fees, net P&L, exit time | `autoFees()`, `formTrade()`, `exitDtFrom()`, `heldMinutes()`; the rate is in settings; needs `supabase/migrations/20261103120000_entry_fields.sql` |
 | Sidebar tabs and their `Alt` numbers | `VIEWS`, `showTab()`; the numbers are generated from `VIEWS` |
 | The read-only trade viewer | `viewTrade()` |
@@ -112,9 +113,14 @@ form; the labeller only fills in a trade whose setup is still blank, and never
 overwrites one you chose.
 
 > **It only knows the setups you describe.** The *Your setups* box is the
-> only thing that tells it what `P1` means. Leave it empty and every trade comes
-> back unlabelled — tags still work, setups don't. A code with a fixed direction
-> is never applied against that direction, whatever the model says.
+> only thing that tells it what a name means. Leave it empty and every trade comes
+> back unlabelled — tags still work, setups don't. The page keeps only an answer
+> that is already on your setup list.
+>
+> **Before turning AI back on:** `SETUP_CODES` in `supabase/functions/ai/index.ts`
+> is still the old fixed P1…D2 list, and the model can only answer from it. Since
+> 4 Nov 2026 setups are names you add yourself, so the function needs to take the
+> list from the request instead, or it will never label a setup.
 
 It never writes a label the notes don't support, and a trade with no notes is
 never even sent. Rewrite a trade's notes and its labels are dropped until you
@@ -257,6 +263,34 @@ what is set without printing the values.
 
 ---
 
+## Changes, 4 Nov 2026 — your own setups
+
+**Run `supabase/migrations/20261104120000_user_setups.sql` before publishing.**
+It creates `user_setups`, one row per user holding the list. Without it the list
+still works on each device but stays there, and the browser console logs that
+it didn't sync; trades sync regardless.
+
+**The ten fixed setup codes (P1…D2) are gone.** The Setup field starts empty and
+holds only what you add: type a name in the box and press Enter (or *Add*). It is
+added to your list and picked for the trade you're entering. *Edit list* puts a ×
+on each button to take it off.
+
+- **Taking a setup off the list never changes a trade.** A trade stores its setup
+  as text. Edit a trade whose setup you've since removed and it shows in italics
+  as retired, still picked, so saving it doesn't drop the label. Analytics keeps
+  counting it under its name.
+- **Same list on every device.** It syncs with the trades; the newest change wins.
+  *Re-download everything* fetches it again; exports carry it and imports add any
+  names you don't already have.
+- Names are up to 24 characters, at most 40 of them, and matched without regard to
+  case, so typing `asia sweep` picks an existing `Asia sweep` instead of adding a
+  copy.
+- Setups no longer have a fixed direction, so picking one leaves Long/Short alone.
+- **`.segwrap`, not `.wrap`.** `.wrap` is the page container (`margin: 0 auto`);
+  a button group that borrowed it got centred in its row.
+
+---
+
 ## Changes, 3 Nov 2026 — a leaner entry form, net P&L, and more Analytics
 
 **Run `supabase/migrations/20261103120000_entry_fields.sql` before publishing.**
@@ -275,8 +309,8 @@ makes logging a chore:
   stores the number, so changing the rate later leaves saved trades alone. Trades
   from before this have no fees and their numbers are unchanged. A typed P&L is
   read as the net figure off the statement, so fees are not taken off it twice.
-- **Setup** is back in the form as one-tap buttons for `CODES`. A one-way code sets
-  the direction to match, and turning the trade the other way clears it.
+- **Setup** is back in the form as one-tap buttons. (Replaced on 4 Nov by a list
+  you build yourself, above.)
 - **State of mind** — Planned, Hesitant, Impulsive, FOMO, Revenge — one tap.
   Analytics has a **By state of mind** table with profit factor per row.
 - **The screenshot is optional** and sits as a slim strip under the notes instead
