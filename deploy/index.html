@@ -1430,18 +1430,28 @@ function chRDist(T){
   var ls=Math.max(bw,niceTicks(lo,hi,8).step); for(var v=Math.ceil(lo/ls)*ls; v<=hi+1e-9; v+=ls) F.p.push(txt(xs(v),F.y1+16,(v>0?"+":"")+round(v,2)+"R",{a:"middle"}));
   return {svg:svgOut(F,"Result distribution in R"), legend:legend([{c:COL.alert,l:"Below zero"},{c:COL.go,l:"Above zero"}]), readout:'Median <b>'+fmtR(median(vals))+'</b> across '+vals.length+' trades with a stop.', table:[["Bin","Trades"], bins.map(function(b){ return [fmtR(b.a)+" to "+fmtR(b.b), b.n]; })]};
 }
+/* Entries by Shanghai time. It used to draw a fixed 09:00–11:00 window and
+   drop everything else; now the window is fitted to the trades in range, and
+   the bin width grows with it so there are never more than about eighteen bars. */
 function chEntryTime(T){
-  var B=540, bins=[], outside=0; for(var i=0;i<12;i++) bins.push({w:0,l:0,b:0});
-  T.forEach(function(t){ var m=cstMinutes(t.dt); if(!isNum(m)||m<B||m>=B+120){ outside++; return; } var x=bins[Math.floor((m-B)/10)]; if(t.c.outcome==="win") x.w++; else if(t.c.outcome==="loss") x.l++; else x.b++; });
+  var ms=T.map(function(t){ return cstMinutes(t.dt); }).filter(isNum); if(!ms.length) return null;
+  var lo=Math.min.apply(null,ms), hi=Math.max.apply(null,ms), span=hi-lo;
+  var step= span<=150? 10 : span<=420? 30 : 60, B=Math.floor(lo/step)*step, E=Math.max(B+step*3, Math.ceil((hi+1)/step)*step), nb=(E-B)/step;
+  var bins=[]; for(var i=0;i<nb;i++) bins.push({w:0,l:0,b:0,pnl:0});
+  T.forEach(function(t){ var m=cstMinutes(t.dt); if(!isNum(m)) return; var x=bins[Math.floor((m-B)/step)]; x.pnl+=t.c.pnl; if(t.c.outcome==="win") x.w++; else if(t.c.outcome==="loss") x.l++; else x.b++; });
   var F=frame(CW.half,230,[16,10,30,34]), mx=Math.max.apply(null,bins.map(function(b){return b.w+b.l+b.b;}).concat([1])), tk=niceTicks(0,mx,4); tk.ticks=tk.ticks.filter(function(v){return v===Math.round(v);});
-  var ys=lin(0,tk.max,F.y1,F.y0), xs=lin(0,120,F.x0,F.x1), cw=(F.x1-F.x0)/12, w=Math.min(24,cw-4);
+  var ys=lin(0,tk.max,F.y1,F.y0), xs=lin(B,E,F.x0,F.x1), cw=(F.x1-F.x0)/nb, w=Math.min(24,cw-4);
+  function hm(m){ return minHm(((m%1440)+1440)%1440); }
   yGrid(F,tk,ys);
-  bins.forEach(function(b,i){ var x=xs(i*10)+(cw-w)/2, acc=0, segs=[["w",COL.go],["l",COL.alert],["b",COL.brass]].filter(function(s){ return b[s[0]]; });
+  bins.forEach(function(b,i){ var a=B+i*step, x=xs(a)+(cw-w)/2, acc=0, segs=[["w",COL.go],["l",COL.alert],["b",COL.brass]].filter(function(s){ return b[s[0]]; });
     segs.forEach(function(s,j){ var y0=ys(acc)-(j?2:0), y1=ys(acc+b[s[0]]); F.p.push(j===segs.length-1? vbar(x,y0,y1,w,s[1]) : '<rect x="'+x+'" y="'+y1+'" width="'+w+'" height="'+Math.max(0,y0-y1)+'" fill="'+s[1]+'"/>'); acc+=b[s[0]]; });
-    F.p.push('<rect class="hit" x="'+xs(i*10)+'" y="'+F.y0+'" width="'+cw+'" height="'+(F.y1-F.y0)+'"'+tip('<b>'+minHm(B+i*10)+'–'+minHm(B+i*10+10)+'</b> CST\n'+b.w+' win · '+b.l+' loss'+(b.b?' · '+b.b+' breakeven':''))+'/>'); });
-  [0,20,40,60,80,100,120].forEach(function(m){ F.p.push(txt(xs(m),F.y1+16,minHm(B+m),{a:"middle"})); });
+    F.p.push('<rect class="hit" x="'+xs(a)+'" y="'+F.y0+'" width="'+cw+'" height="'+(F.y1-F.y0)+'"'+tip('<b>'+hm(a)+'–'+hm(a+step)+'</b> CST\n'+b.w+' win · '+b.l+' loss'+(b.b?' · '+b.b+' breakeven':'')+'\nNet <b>'+fmtUSD(b.pnl,true)+'</b>')+'/>'); });
+  var every=Math.max(1,Math.ceil(nb/6)); for(var k=0;k<=nb;k+=every) F.p.push(txt(xs(B+k*step),F.y1+16,hm(B+k*step),{a:"middle"}));
   F.p.push('<line class="axis" x1="'+F.x0+'" x2="'+F.x1+'" y1="'+(F.y1+0.5)+'" y2="'+(F.y1+0.5)+'"/>');
-  return {svg:svgOut(F,"Entries by Shanghai time"), legend:legend([{c:COL.go,l:"Win"},{c:COL.alert,l:"Loss"},{c:COL.brass,l:"Breakeven"}]), readout: outside? '<b>'+outside+'</b> trade'+(outside===1?"":"s")+' outside 09:00–11:00 CST not shown.' : 'Entry time from each trade\'s date & time, shown in Shanghai time.', table:[["CST","Win","Loss","BE"], bins.map(function(b,i){ return [minHm(B+i*10), b.w, b.l, b.b]; })]};
+  var best=bins.map(function(b,i){ return {i:i,b:b}; }).filter(function(o){ return o.b.w+o.b.l+o.b.b>=3; }).sort(function(p,q){ return q.b.pnl-p.b.pnl; });
+  var ro= best.length>1? 'Best <b>'+hm(B+best[0].i*step)+'</b> ('+fmtUSD(best[0].b.pnl,true)+'), worst <b>'+hm(B+best[best.length-1].i*step)+'</b> ('+fmtUSD(best[best.length-1].b.pnl,true)+'), among '+step+'-minute slots with 3 or more trades.' : 'Entry time from each trade\'s date & time, in Shanghai time, '+step+'-minute slots.';
+  return {svg:svgOut(F,"Entries by Shanghai time"), legend:legend([{c:COL.go,l:"Win"},{c:COL.alert,l:"Loss"},{c:COL.brass,l:"Breakeven"}]), readout:ro,
+          table:[["CST","Win","Loss","BE","Net P&L"], bins.map(function(b,i){ return [hm(B+i*step), b.w, b.l, b.b, fmtUSD(b.pnl,true)]; })]};
 }
 function minHm(m){ return pad(Math.floor(m/60))+":"+pad(m%60); }
 function statRow(label, list){ var w=list.filter(function(t){return t.c.outcome==="win";}).length, l=list.filter(function(t){return t.c.outcome==="loss";}).length, p=list.reduce(function(a,t){return a+t.c.pnl;},0), rs=list.map(function(t){return t.c.R;}).filter(isNum);
@@ -1463,11 +1473,50 @@ function tagBreakdown(T){
   rows.push(statRow("— untagged —", T.filter(function(t){ return !(t.aiTags||[]).length; })));
   return [["Tag","Trades","Win rate","Net P&L","Avg R"], rows];
 }
+/* The numbers a win rate hides: how much a win pays against a loss, the
+   deepest hole the equity curve has been in, and how long the runs get.
+   T is in date order, which is the order the streaks and drawdown run in.
+   A breakeven ends a streak rather than extending or ignoring it. */
+function perf(T){
+  var gw=0, gl=0, cum=0, peak=0, dd=0, ddAt=null, ddPeak=null, peakAt=null, run=0, runK=null, best={win:0,loss:0}, worst=null;
+  T.forEach(function(t){
+    var p=t.c.pnl, o=t.c.outcome; if(p>0) gw+=p; else gl+=p;
+    cum+=p; if(cum>peak){ peak=cum; peakAt=t; } if(cum-peak<dd){ dd=cum-peak; ddAt=t; ddPeak=peakAt; }
+    if(o===runK) run++; else { runK=o; run=1; } if(o==="win"||o==="loss") best[o]=Math.max(best[o],run);
+    if(!worst || p<worst.c.pnl) worst=t;
+  });
+  return {pf: gl<0? gw/-gl : null, gw:gw, gl:gl, exp:T.length? cum/T.length : null, dd:dd, ddAt:ddAt, ddFrom:ddPeak, ddNow:cum-peak,
+          winRun:best.win, lossRun:best.loss, nowK:runK, nowN:run, worst:worst&&worst.c.pnl<0? worst : null};
+}
+/* Planned RR against what was actually taken, on every trade that had both a
+   stop and a target. This is where "exits early" or "lets losers run" shows up
+   as a number rather than a feeling. A little slack either side of the target
+   and the stop, since fills are rarely to the tick. */
+function exitsVsPlan(T){
+  var P=T.filter(function(t){ return isNum(t.c.plannedRR) && isNum(t.c.R); }); if(!P.length) return null;
+  var g=[["Reached target",function(t){ return t.c.R>=t.c.plannedRR-0.05; }],
+         ["Won, short of target",function(t){ return t.c.R>0.05 && t.c.R<t.c.plannedRR-0.05; }],
+         ["Scratch (±0.05R)",function(t){ return Math.abs(t.c.R)<=0.05; }],
+         ["Cut before the stop",function(t){ return t.c.R<-0.05 && t.c.R>-0.95; }],
+         ["Stopped out",function(t){ return t.c.R<=-0.95 && t.c.R>=-1.05; }],
+         ["Lost more than the stop",function(t){ return t.c.R<-1.05; }]];
+  var rows=g.map(function(x){ var L=P.filter(x[1]); return L.length? [x[0], L.length, Math.round(L.length/P.length*100)+"%", fmtUSD(L.reduce(function(a,t){return a+t.c.pnl;},0),true), fmtR(L.reduce(function(a,t){return a+t.c.R;},0)/L.length)] : null; }).filter(Boolean);
+  var wins=P.filter(function(t){ return t.c.R>0.05; }), early=wins.filter(function(t){ return t.c.R<t.c.plannedRR-0.05; });
+  var avgPlan=P.reduce(function(a,t){return a+t.c.plannedRR;},0)/P.length, avgWinR=wins.length? wins.reduce(function(a,t){return a+t.c.R;},0)/wins.length : null;
+  var ro='Planned <b>'+avgPlan.toFixed(2)+'R</b> on average'+(wins.length? '; winners took <b>'+fmtR(avgWinR)+'</b>, and <b>'+early.length+' of '+wins.length+'</b> left before the target' : '')+'. Based on '+P.length+' trade'+(P.length===1?"":"s")+' with a stop and a target.';
+  return {table:[["","Trades","Share","Net P&L","Avg R"], rows], readout:ro};
+}
+/* Sunday first, as the calendar and the gold week run. Saturday only appears
+   if something was actually logged on one. */
+function byWeekday(T){
+  var rows=[]; for(var d=0; d<7; d++){ var L=T.filter(function(t){ return weekday(t.c.date)===d; }); if(L.length || d<6) rows.push(statRow(DAYS[d], L)); }
+  return [["Day","Trades","Win rate","Net P&L","Avg R"], rows];
+}
 
 function renderAnalytics(){
   var today=localIso(new Date()), N=numbers();
-  var ALL=sortedTrades().map(function(t){ var c=calc(t); return Object.assign({}, t, {c:c, n:N.get(t.id)}); }).filter(function(t){
-    if(!isNum(t.c.pnl)) return false; var d=t.c.date;
+  function inRange(d){
+    if(!d) return false;
     /* Sunday to Saturday, the same week the calendar draws a row for — and the
        week gold actually trades, which opens on the Sunday evening. */
     if(anF.preset==="week"){ var w0=addDays(today,-weekday(today)); if(d<w0 || d>addDays(w0,6)) return false; }
@@ -1475,8 +1524,12 @@ function renderAnalytics(){
     if(anF.preset==="30" && d<addDays(today,-29)) return false;
     if(anF.preset==="custom"){ if(anF.from && d<anF.from) return false; if(anF.to && d>anF.to) return false; }
     return true;
-  });
+  }
+  var RANGE=sortedTrades().map(function(t){ var c=calc(t); return Object.assign({}, t, {c:c, n:N.get(t.id)}); }).filter(function(t){ return inRange(t.c.date); });
+  var ALL=RANGE.filter(function(t){ return isNum(t.c.pnl); });
   var T=ALL.filter(function(t){ return !t.missed; }), M=ALL.filter(function(t){ return t.missed; });
+  /* missed trades logged before they played out have no exit, so no result to count */
+  var mOpen=RANGE.filter(function(t){ return t.missed && !isNum(t.c.pnl); }).length;
   var h='<h2>Analytics</h2><p class="sub">What the log says so far. With small samples, read the trade counts before the percentages.</p>';
   h+='<div class="filters"><div class="f"><span class="lbl">Range</span><div class="seg" role="group" aria-label="Range">'+[["all","All time"],["week","This week"],["month","This month"],["30","Last 30 days"],["custom","Dates"]].map(function(p){ return '<button type="button" data-an="'+p[0]+'" aria-pressed="'+(anF.preset===p[0])+'">'+p[1]+'</button>'; }).join("")+'</div></div>'+
      (anF.preset==="custom"?'<div class="f"><label for="anFrom">From</label><input type="date" id="anFrom" value="'+anF.from+'"></div><div class="f"><label for="anTo">To</label><input type="date" id="anTo" value="'+anF.to+'"></div>':'')+'</div>';
@@ -1487,18 +1540,36 @@ function renderAnalytics(){
   function tile(l,v,s,cls){ return '<div class="tile"><div class="l">'+l+'</div><div class="v '+(cls||"")+'">'+v+'</div><div class="s">'+(s||"&nbsp;")+'</div></div>'; }
   h+='<div class="tiles">'+tile("Net P&L",fmtUSD(net),"",net>0.004?"go":net<-0.004?"bad":"")+tile("Trades",String(T.length),wins.length+" win · "+losses.length+" loss")+
      tile("Win rate",(wins.length+losses.length)? Math.round(wins.length/(wins.length+losses.length)*100)+"%" : "—","n = "+(wins.length+losses.length))+
-     tile("Average win",fmtUSD(avgW),wins.length+" trades","go")+tile("Average loss",fmtUSD(avgL),losses.length+" trades","bad")+tile("Average R",rs.length? fmtR(avgR) : "—","n = "+rs.length, avgR>0.004?"go":avgR<-0.004?"bad":"")+'</div>';
+     tile("Average win",fmtUSD(avgW),wins.length+" trades","go")+tile("Average loss",fmtUSD(avgL),losses.length+" trades","bad")+tile("Average R",rs.length? fmtR(avgR) : "—","n = "+rs.length, avgR>0.004?"go":avgR<-0.004?"bad":"");
+  var pf=perf(T), now=pf.nowN+" "+(pf.nowK==="win"?"win":pf.nowK==="loss"?"loss":"breakeven")+(pf.nowN===1||pf.nowK==="be"?"":pf.nowK==="loss"?"es":"s");
+  h+=tile("Profit factor", isNum(pf.pf)? pf.pf.toFixed(2) : wins.length? "∞" : "—", isNum(pf.pf)? fmtUSD0(pf.gw)+" won / "+fmtUSD0(-pf.gl)+" lost" : "no losing trades", isNum(pf.pf)? (pf.pf>=1?"go":"bad") : "")+
+     tile("Expectancy",fmtUSD(pf.exp,true),"per trade, all "+T.length, pf.exp>0.004?"go":pf.exp<-0.004?"bad":"")+
+     tile("Max drawdown", pf.dd<-0.004? fmtUSD(pf.dd) : "$0.00", pf.dd<-0.004? (pf.ddNow<-0.004? "now "+fmtUSD(pf.ddNow)+" from the high" : "back at a new high") : "never below a high", pf.dd<-0.004?"bad":"")+
+     tile("Longest win run",String(pf.winRun),"in a row"+(pf.nowK==="win"? " · now "+now : ""))+
+     tile("Longest losing run",String(pf.lossRun),"in a row"+(pf.nowK==="loss"? " · now "+now : ""), pf.lossRun>=4?"bad":"")+
+     tile("Largest loss", pf.worst? fmtUSD(pf.worst.c.pnl) : "—", pf.worst? "#"+pf.worst.n+(isNum(pf.worst.c.R)? " · "+fmtR(pf.worst.c.R) : "") : "&nbsp;", pf.worst?"bad":"")+'</div>';
   $("#v-analytics").innerHTML=h; measureCharts();
   /* The two setup charts only appear once something has been labelled — before
-     that every trade is "No setup" and both are a single meaningless bar.
-     chEntryTime is still defined below; add it here to bring it back. */
-  var P=[{q:"Cumulative P&L",r:chCumulative(T),wide:1},{q:"Result distribution (R)",r:chRDist(T)}];
+     that every trade is "No setup" and both are a single meaningless bar. */
+  var P=[{q:"Cumulative P&L",r:chCumulative(T),wide:1},{q:"Result distribution (R)",r:chRDist(T),need:"Needs trades with an entry and stop."},{q:"Entry time (Shanghai)",r:chEntryTime(T),need:"Needs trades with a date and time."}];
   if(T.some(function(t){ return t.setup; })) P.push({q:"P&L by setup",r:chSetupPnl(T)},{q:"Win rate by setup",r:chSetupWin(T)});
   h+='<div class="charts">';
-  P.forEach(function(p){ h+='<div class="chartp'+(p.wide?" wide":"")+'"><p class="q">'+esc(p.q)+'</p>'+(p.r? p.r.svg+(p.r.legend||"")+'<p class="readout">'+p.r.readout+'</p><details><summary>Show as table</summary>'+tableHTML(p.r.table)+'</details>' : '<div class="empty">Needs trades with an entry and stop.</div>')+'</div>'; });
+  P.forEach(function(p){ h+='<div class="chartp'+(p.wide?" wide":"")+'"><p class="q">'+esc(p.q)+'</p>'+(p.r? p.r.svg+(p.r.legend||"")+'<p class="readout">'+p.r.readout+'</p><details><summary>Show as table</summary>'+tableHTML(p.r.table)+'</details>' : '<div class="empty">'+esc(p.need||"Not enough trades yet.")+'</div>')+'</div>'; });
+  var ev=exitsVsPlan(T);
+  h+='<div class="chartp"><p class="q">Exits against the plan</p>'+(ev? tableHTML(ev.table)+'<p class="readout">'+ev.readout+'</p>' : '<div class="empty">Needs trades with a stop and a target.</div>')+'</div>';
+  h+='<div class="chartp"><p class="q">By day of the week</p>'+tableHTML(byWeekday(T))+'<p class="readout">Days use the date and time on each trade.</p></div>';
   h+='<div class="chartp"><p class="q">Breakdown</p>'+tableHTML(breakdown(T))+'</div>';
-  if(M.length) h+='<div class="chartp"><p class="q">Missed trades</p>'+tableHTML([["","Trades","Win rate","Net P&L","Avg R"],[statRow("Taken",T),statRow("Missed",M)]])+
-    '<p class="readout">Missed trades are not in any other number on this page. This is what the ones with an exit would have made, at the size you logged them.</p></div>';
+  if(M.length||mOpen){
+    var paid=M.filter(function(t){ return t.c.outcome==="win"; }), mBest=paid.slice().sort(function(a,b){ return b.c.pnl-a.c.pnl; })[0];
+    h+='<div class="chartp"><p class="q">Missed trades</p>'+tableHTML([["","Trades","Win rate","Net P&L","Avg R"],[
+        statRow("Taken",T), statRow("Missed",M),
+        statRow("Missed · Long",M.filter(function(t){ return t.direction==="long"; })), statRow("Missed · Short",M.filter(function(t){ return t.direction==="short"; })),
+        statRow("Missed · Weekday",M.filter(function(t){ return !t.c.sunday; })), statRow("Missed · Sunday reopen",M.filter(function(t){ return t.c.sunday; }))
+      ].filter(function(r,i){ return i<2 || r[1]>0; })])+
+      '<p class="readout">'+(M.length? '<b>'+paid.length+' of '+M.length+'</b> would have paid'+(mBest? ', the biggest '+esc(mBest.n)+' on '+esc(fmtDate(mBest.c.date))+' for <b>'+fmtUSD(mBest.c.pnl,true)+'</b>' : '')+'. ' : '')+
+      (mOpen? mOpen+' logged without an exit '+(mOpen===1?'is':'are')+' not counted. ' : '')+
+      'Missed trades are not in any other number on this page; this is what they would have made at the size you logged them.</p></div>';
+  }
   var tb=tagBreakdown(T);
   if(tb) h+='<div class="chartp"><p class="q">By tag</p>'+tableHTML(tb)+
     '<p class="readout">Worst first. A trade can carry several tags, so these rows overlap and do not add up to the total.</p></div>';
@@ -1843,8 +1914,23 @@ function pushPending(){
       .then(function(){ return sb.from("trades").upsert(dirty.map(toRow)); })
       .then(function(r){ if(r.error) throw r.error; return purgeShots(dirty); })
       .then(function(){
+        /* Only clear what went up. The upload above can take seconds, and in that
+           time you may have edited or deleted the same trade again, or the
+           realtime channel may have brought in a newer copy. Writing the copy we
+           pushed back over that would undo the newer one in this browser and
+           drop its dirty flag, so it would never reach the database either.
+           So a record that changed since we read it is left alone, still dirty,
+           and goes up on the next pass. */
         return quiet(["trades"],function(tx){ var ts=tx.objectStore("trades");
-          dirty.forEach(function(t){ if(t.deleted){ ts.delete(t.id); return; } var c=Object.assign({},t); delete c._dirty; ts.put(c); }); });
+          dirty.forEach(function(t){
+            var q=ts.get(t.id);
+            q.onsuccess=function(){
+              var cur=q.result;
+              if(!cur || !cur._dirty || (cur.updatedAt||0)!==(t.updatedAt||0) || !!cur.deleted!==!!t.deleted) return;
+              if(t.deleted){ ts.delete(t.id); return; }
+              var c=Object.assign({},cur); delete c._dirty; ts.put(c);
+            };
+          }); });
       }).then(function(){ return dirty.length; });
   });
 }
@@ -1878,16 +1964,22 @@ function pullRemote(){
     .order("updated_at",{ascending:true}).then(function(r){ if(r.error) throw r.error; return mergeRows(r.data); });
 }
 
+/* A save made while a sync is already running used to be skipped and wait for
+   the two-minute poll. Now it books one more pass, run as soon as this one ends. */
+var syncAgain=false;
 function syncNow(){
-  if(!cloudOn()||!session||syncing) return Promise.resolve(0);
+  if(!cloudOn()||!session) return Promise.resolve(0);
+  if(syncing){ syncAgain=true; return Promise.resolve(0); }
   if(!navigator.onLine){ setSyncChip("offline"); return Promise.resolve(0); }
-  syncing=true; setSyncChip("sync");
+  syncing=true; syncAgain=false; setSyncChip("sync");
   return pushPending().then(pullRemote).then(function(n){
     syncing=false; lastSyncAt=Date.now(); setSyncChip("ok"); clearBanner("cloud");
     /* never redraw the editor out from under a half-typed trade */
     if(n && !(form && form.dirty)) renderCurrent();
+    if(syncAgain){ syncAgain=false; syncNow(); }
     return n;
   }).catch(function(e){
+    syncAgain=false;
     syncing=false; setSyncChip("fail",(e&&e.message)||String(e));
     showBanner("cloud","Sync failed: "+esc((e&&e.message)||e)+". Your trades are safe in this browser and will go up when it works again.","note");
     return 0;
