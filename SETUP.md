@@ -25,8 +25,8 @@ A private trading journal. One HTML file, your own database behind it.
 | P&L / R / RR maths | `calc()` |
 | Contract sizing from the stop | `autoContracts()`, `applyAutoSize()`; the risk is in settings |
 | Win / loss / breakeven | `calc()`; the breakeven band (±R, default 0.2) is in settings as `beR` |
-| Missed trades (kept out of stats) | `taken()`, `missedTrades()`, `numbers()`; needs `supabase/migrations/20260929120000_missed.sql` |
-| Entry form and saving | `renderTrades()`, `saveTrade()` — the Missed tab is the same form and log, switched on `curTab` |
+| Live / Backtest tabs at the top | `mode`, `setMode()`, `isBT()`, `liveTrades()`, `btTrades()`, `modeTrades()`, `numbers()`; needs `supabase/migrations/20261104130000_backtest.sql` |
+| Entry form and saving | `renderTrades()`, `saveTrade()` — Backtest is the same form and log, switched on `mode`; each side keeps its own draft in `forms` |
 | Your setup list (add / take off) | `setupFieldInner()`, `addSetupFromBox()`, `removeSetup()`, `setupList()`; synced by `syncSetups()`; needs `supabase/migrations/20261104120000_user_setups.sql` |
 | State-of-mind buttons | `mindSegHTML()`; the moods are `MINDS` |
 | Fees, net P&L, exit time | `autoFees()`, `formTrade()`, `exitDtFrom()`, `heldMinutes()`; the rate is in settings; needs `supabase/migrations/20261103120000_entry_fields.sql` |
@@ -260,6 +260,39 @@ what is set without printing the values.
 - **Free ceilings:** 500 MB database, 1 GB screenshots, 5 GB/month transfer.
 - **Needs a connection for first load on a new device.** A service worker would fix
   that and make it installable on a phone.
+
+---
+
+## Changes, 4 Nov 2026 — Backtest replaces Missed
+
+**Run `supabase/migrations/20261104130000_backtest.sql` before publishing.** It
+adds `backtest`. `toRow()` sends every field, so a page that writes it against a
+table without it fails every sync until it exists. `missed` stays on the table so
+an older page still syncs; this page always writes it `false`.
+
+**The sidebar is Trades, Calendar, Analytics** (`Alt 1`–`Alt 3`, settings
+`Alt 4`). The Missed tab is gone.
+
+**Live | Backtest tabs sit in the top bar**, next to the section title, on all
+three. Backtest is for trades taken in replay mode: the same entry form, its own
+log (numbered B1, B2, …), its own calendar and its own Analytics, and none of it
+reaches a live number. `Alt B` flips between the two.
+
+- **One switch for all three sections.** Log a backtest, open Calendar, and it's
+  the backtest calendar. It always starts on Live when the page loads, so a new
+  day never opens on the wrong journal.
+- **Each side keeps its own half-typed trade**, so flipping the tabs mid-entry
+  loses nothing and files nothing under the wrong side.
+- **A backtest needs an exit**, like a live trade. (A missed trade didn't.)
+- **Editing a trade shows *Logged as Live / Backtest*** to move it across.
+  *Edit* from a calendar pop-up switches to the trade's side first.
+- **Analytics has one table where the two meet:** *Live against backtest*, same
+  range, with profit factor — does the edge from replay hold with real money?
+  The old *Missed trades* table is gone.
+- **Old Missed trades become backtests**, wherever they turn up — this browser's
+  cache, the database, or an export file. Both meant "not part of my live
+  record". The database had none when this shipped.
+- Ask still reads live trades only.
 
 ---
 
