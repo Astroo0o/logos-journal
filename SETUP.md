@@ -263,6 +263,29 @@ what is set without printing the values.
 
 ---
 
+## Changes, 12 Nov 2026 — design pass
+
+Visual only. No data, sync or function names changed, and no migration.
+
+- **The entry form sits on one column grid** (`.fgrid.cols`, eight tracks, two on
+  a phone). Entry time and Direction span two tracks (`.f.w2`); setup, state of
+  mind and notes stay free-width `.fgrid` rows. Every control is `--ctl-h` tall,
+  which is what put the Direction label level with its neighbours.
+- **Contracts reads just *auto*** when sized from the stop; the risk figure is in
+  its tooltip and, as before, in the results row.
+- **Settings is a sidebar row** (`.setbtn`) with its `Alt` number, not a bordered
+  box. On a phone it is the gear alone, pinned to the right of the tab strip.
+- **Phone header is two rows.** The wordmark and the view title are hidden (the
+  selected tab names the view), and each status chip shows its `data-short` text:
+  a bare green dot for saved, *Synced*, *12 to export*. Anything that needs you
+  still says so in words.
+- **Calendar:** a week with no trades shows only its label, no `$0.00 · 0 trades`.
+  On a phone the label is `W1`, so it no longer wraps.
+- **Settings panel:** the Export/Import and Storage/Defaults pairs get the same
+  rule and spacing as the other groups.
+
+---
+
 ## Changes, 4 Nov 2026 — Backtest replaces Missed
 
 **Run `supabase/migrations/20261104130000_backtest.sql` before publishing.** It

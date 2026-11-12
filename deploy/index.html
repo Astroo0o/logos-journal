@@ -43,6 +43,9 @@
   --bevel:none;
   --ease:cubic-bezier(.32,.72,0,1);
   --side-w:212px; --top-h:52px; --pad:28px;
+  /* every form control is this tall, so a row of them shares one baseline
+     whatever mix of inputs, selects and button groups it holds */
+  --ctl-h:36px;
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
@@ -90,6 +93,15 @@ nav button[aria-selected="true"]{color:var(--text);background:var(--surface-2);f
 nav button kbd{font-family:var(--mono);font-size:10px;color:var(--text-faint);margin-left:auto;
   font-weight:400;border:none;background:none;padding:0}
 .sidefoot{margin-top:auto;padding-top:14px;display:flex;flex-direction:column;gap:9px}
+/* settings is a destination like the tabs above it, so it is drawn as one —
+   not as a bordered box, which made it the heaviest thing in the sidebar */
+.setbtn{appearance:none;background:none;border:none;color:var(--text-dim);font-family:var(--sans);
+  font-size:13px;font-weight:500;letter-spacing:-.008em;text-align:left;padding:7px 9px;cursor:pointer;
+  white-space:nowrap;border-radius:var(--r-sm);display:flex;align-items:center;gap:9px;
+  transition:color .12s var(--ease),background .12s var(--ease)}
+.setbtn:hover{color:var(--text);background:var(--surface-2)}
+.setbtn svg{display:block;flex:none}
+.setbtn kbd{font-family:var(--mono);font-size:10px;color:var(--text-faint);margin-left:auto;font-weight:400;border:none;background:none;padding:0}
 .clocks{display:flex;flex-direction:column;gap:1px;padding:0 9px}
 .clock{display:flex;align-items:baseline;gap:8px}
 .clock .zone{font-size:10px;color:var(--text-faint);font-weight:600;letter-spacing:.07em;width:26px}
@@ -122,14 +134,34 @@ main{padding:24px var(--pad) 110px}
   .brand{padding:0;flex:none}
   nav{flex-direction:row;gap:2px}
   nav button kbd{display:none}
-  .sidefoot{margin-top:0;padding-top:0;margin-left:auto;flex-direction:row;align-items:center}
+  /* pinned to the right edge of the strip, so the gear is never scrolled out
+     of reach when the tabs outgrow the screen */
+  .sidefoot{margin-top:0;padding-top:0;margin-left:auto;flex-direction:row;align-items:center;
+    position:sticky;right:calc(var(--pad) * -1);margin-right:calc(var(--pad) * -1);padding:0 calc(var(--pad) - 7px) 0 8px;background:var(--bg)}
+  .setbtn .lb,.setbtn kbd{display:none}
+  .setbtn{padding:7px}
+  /* the selected tab in the strip above already names the view */
+  .viewtitle{display:none}
+  .modetabs{margin-left:0}
   .clocks{flex-direction:row;gap:12px;padding:0}
   .clock .zone{width:auto}
   .content{margin-left:0}
   /* the status chips wrap onto a second line here, so the bar has to grow */
-  .topbar{position:static;height:auto;min-height:var(--top-h);flex-wrap:wrap;row-gap:8px;padding:10px var(--pad)}
+  .topbar{position:static;height:auto;min-height:0;flex-wrap:wrap;row-gap:8px;padding:8px var(--pad)}
 }
-@media(max-width:620px){.clocks{display:none}}
+/* On a phone the wordmark gives its room to the tabs, and each status chip
+   says its short form (data-short), so the chrome is two rows, not five. */
+@media(max-width:620px){
+  .clocks{display:none}
+  .brand{font-size:0;gap:0}
+  .side{gap:6px}
+  .status{gap:5px}
+  .chip{padding:3px 8px}
+  .chip[data-short] > span:last-child{display:none}
+  .chip[data-short]::after{content:attr(data-short)}
+  /* saved is the normal state, so on a phone it is just its green dot */
+  .chip[data-short=""]{gap:0;padding:8px}
+}
 
 /* ======================= chips ======================= */
 .chip{display:inline-flex;align-items:center;gap:7px;font-size:11.5px;font-weight:500;padding:4px 9px;
@@ -179,10 +211,13 @@ h4{font-size:10.5px;font-weight:600;margin:0 0 9px;color:var(--text-faint);text-
 .btn.primary:disabled:hover{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .f{display:flex;flex-direction:column;gap:5px;min-width:0}
 .f > label,.f > .lbl{font-size:10.5px;color:var(--text-faint);font-weight:600;text-transform:uppercase;letter-spacing:.07em}
+.f > label,.f > .lbl{display:block;line-height:14px}
 .f > label .opt{color:var(--text-faint);font-weight:400;text-transform:none;letter-spacing:0;opacity:.8}
+.f > .seg{min-height:var(--ctl-h);align-self:flex-start}
 input.num,input.txt,input.dt,select,textarea{background:var(--surface);border:1px solid var(--line-soft);
   border-radius:var(--r-sm);color:var(--text);font-family:var(--mono);font-size:13.5px;padding:8px 10px;min-width:0;
   transition:border-color .12s var(--ease),box-shadow .12s var(--ease),background .12s var(--ease)}
+input.num,input.dt,select,.filters input[type=date]{height:var(--ctl-h);padding-top:0;padding-bottom:0}
 input.num{width:110px}
 input.num.s{width:74px}
 input.dt{color-scheme:dark;width:200px}
@@ -286,6 +321,16 @@ kbd{font-family:var(--mono);font-size:10.5px;padding:1px 5px;border:1px solid va
   font-size:10px;color:var(--text-faint);padding:1px 5px;border-radius:var(--r-xs)}
 .fgrid{display:flex;flex-wrap:wrap;gap:14px 16px;align-items:flex-end}
 .fgrid + .fgrid{margin-top:16px}
+/* The numeric rows of the entry form sit on one column grid, so Entry lines up
+   under Entry time and every field edge lands on a shared track. Eight tracks
+   at full width; it refolds on its own down to two on a phone. Rows of
+   free-width pickers (setup, state of mind, notes) stay plain .fgrid. */
+.fgrid.cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));max-width:1056px;align-items:end}
+.fgrid.cols .f.w2{grid-column:span 2}
+.fgrid.cols input,.fgrid.cols select{width:100%}
+.fgrid.cols .f > .seg{display:flex;align-self:stretch}
+.fgrid.cols .f > .seg button{flex:1;padding-left:6px;padding-right:6px}
+.setuprow{min-height:var(--ctl-h)}
 .results{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-end;margin-top:20px;padding-top:16px;border-top:1px solid var(--line-soft)}
 .results .k{display:block;font-size:10.5px;color:var(--text-faint);font-weight:600;text-transform:uppercase;letter-spacing:.07em;margin-bottom:3px}
 .results .v{font-family:var(--mono);font-size:17px;font-weight:500;letter-spacing:-.035em}
@@ -381,9 +426,16 @@ td .dtl{color:var(--text-faint);font-size:11px;font-family:var(--mono);margin-le
 .cell.today{box-shadow:inset 0 0 0 1px var(--accent)}
 .cell.today .d{color:var(--accent);font-weight:600}
 .cell.week{background:var(--surface)}
-.cell.week .wk{font-weight:600;font-size:10.5px;color:var(--text-faint);text-transform:uppercase;letter-spacing:.07em}
+.cell.week .wk{font-weight:600;font-size:10.5px;color:var(--text-faint);text-transform:uppercase;letter-spacing:.07em;white-space:nowrap}
+.cell.week .wk i{font-style:normal}
+.cell.week .wk .wks{display:none}
+/* a week nobody traded keeps its label and loses its fill, so the column of
+   totals reads as totals and not as a stack of $0.00 */
+.cell.week:not(.has){background:none}
+.cell.week:not(.has) .wk{opacity:.6}
 .cell.week .p.pos{color:var(--up)} .cell.week .p.neg{color:var(--down)}
 @media(max-width:760px){.cal{gap:3px}.cell{min-height:72px;padding:20px 3px 7px}.cell .c{font-size:10px}.cell .d{left:5px}.cell.week .wk{font-size:10px}}
+@media(max-width:560px){.cell.week .wk i:first-child{display:none}.cell.week .wk .wks{display:inline}.cell .c{white-space:nowrap}}
 
 /* ======================= analytics ======================= */
 .filters{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;padding:0 0 16px;background:none;
@@ -527,6 +579,8 @@ svg .hl{opacity:.8}
    actually means "starts this group" */
 .setpanel .panel{border-top:1px solid var(--line-soft);padding-top:20px;margin:20px 0 0}
 .setpanel .panel:first-child{margin-top:0;border-top:none;padding-top:0}
+.setpanel .grid2{border-top:1px solid var(--line-soft);padding-top:20px;margin-top:20px}
+.setpanel .grid2 > .panel{margin:0;border-top:none;padding-top:0}
 /* ======================================================================= ai */
 /* Tags are labels, not results, so they get no colour — the only colour on
    the screen is still money. followed-plan is the one exception: it is the
@@ -607,7 +661,7 @@ td .tags{flex-wrap:nowrap}
       <div class="clock"><span class="zone">ET</span><span class="t" id="etT">--:--</span></div>
       <div class="clock"><span class="zone">CST</span><span class="t" id="cnT">--:--</span></div>
     </div>
-    <button class="chip iconchip" id="settingsBtn" title="Settings — Alt 5" aria-label="Settings"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.1"/><path d="M19.6 14.4a1.6 1.6 0 0 0 .32 1.77l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.6 1.6 0 0 0-1.77-.32 1.6 1.6 0 0 0-.97 1.47V21a2 2 0 0 1-4 0v-.1a1.6 1.6 0 0 0-1.05-1.46 1.6 1.6 0 0 0-1.77.32l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.6 1.6 0 0 0 .32-1.77 1.6 1.6 0 0 0-1.47-.97H3a2 2 0 0 1 0-4h.1a1.6 1.6 0 0 0 1.46-1.05 1.6 1.6 0 0 0-.32-1.77l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.6 1.6 0 0 0 1.77.32H9a1.6 1.6 0 0 0 .97-1.47V3a2 2 0 0 1 4 0v.1a1.6 1.6 0 0 0 .97 1.46 1.6 1.6 0 0 0 1.77-.32l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.6 1.6 0 0 0-.32 1.77V9a1.6 1.6 0 0 0 1.47.97H21a2 2 0 0 1 0 4h-.1a1.6 1.6 0 0 0-1.46.97z"/></svg></button>
+    <button class="setbtn" id="settingsBtn" title="Settings — Alt 5" aria-label="Settings"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.1"/><path d="M19.6 14.4a1.6 1.6 0 0 0 .32 1.77l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.6 1.6 0 0 0-1.77-.32 1.6 1.6 0 0 0-.97 1.47V21a2 2 0 0 1-4 0v-.1a1.6 1.6 0 0 0-1.05-1.46 1.6 1.6 0 0 0-1.77.32l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.6 1.6 0 0 0 .32-1.77 1.6 1.6 0 0 0-1.47-.97H3a2 2 0 0 1 0-4h.1a1.6 1.6 0 0 0 1.46-1.05 1.6 1.6 0 0 0-.32-1.77l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.6 1.6 0 0 0 1.77.32H9a1.6 1.6 0 0 0 .97-1.47V3a2 2 0 0 1 4 0v.1a1.6 1.6 0 0 0 .97 1.46 1.6 1.6 0 0 0 1.77-.32l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.6 1.6 0 0 0-.32 1.77V9a1.6 1.6 0 0 0 1.47.97H21a2 2 0 0 1 0 4h-.1a1.6 1.6 0 0 0-1.46.97z"/></svg><span class="lb">Settings</span><kbd>Alt 5</kbd></button>
   </div>
 </aside>
 
@@ -619,7 +673,7 @@ td .tags{flex-wrap:nowrap}
       <button role="tab" aria-selected="false" data-mode="backtest" title="Trades taken in replay mode — Alt B switches">Backtest</button>
     </div>
     <div class="status">
-      <span class="chip" id="saveChip" data-s="ok"><span class="dot"></span><span>Ready</span></span>
+      <span class="chip" id="saveChip" data-s="ok" data-short=""><span class="dot"></span><span>Ready</span></span>
       <button class="chip" id="syncChip" hidden><span class="dot"></span><span>—</span></button>
       <button class="chip" id="exportChip"><span class="dot"></span><span>—</span></button>
     </div>
@@ -888,12 +942,15 @@ function setSaveChip(st){
   if(st==="saving"){ c.setAttribute("data-s","saving"); t.textContent="Saving…"; }
   else if(st==="fail"){ c.setAttribute("data-s","red"); t.textContent="Not saved"; }
   else { c.setAttribute("data-s","ok"); t.textContent="Saved "+pad(d.getHours())+":"+pad(d.getMinutes()); }
+  /* what the chip says on a phone, where the full text costs a whole row */
+  c.setAttribute("data-short", st==="saving"||st==="fail"? t.textContent : "");
 }
 function changedSinceExport(){ var since=S.meta.lastExportAt||0, n=0; S.trades.forEach(function(t){ if((t.updatedAt||0)>since) n++; }); return n+((S.meta.deletedSinceExport)||0); }
 function refreshExportChip(){
   var c=$("#exportChip"), n=changedSinceExport(), t=c.lastElementChild;
   c.setAttribute("data-s", n>5?"amber":"ok");   /* never red: red is a loss */
   t.textContent = !S.trades.size && !n? "Nothing to export" : n? n+" change"+(n===1?"":"s")+" since export" : "Exported";
+  c.setAttribute("data-short", !S.trades.size && !n? "No export" : n? n+" to export" : "Exported");
   c.title=(S.meta.lastExportAt? "Last export "+new Date(S.meta.lastExportAt).toLocaleString() : "Never exported")+". Click to export.";
 }
 function modal(html){
@@ -1030,7 +1087,7 @@ function applyAutoSize(){
 }
 function ctrLabel(){
   if(!isNum(settings().riskUsd)) return "Contracts";
-  return 'Contracts <span class="opt">'+(form.ctrAuto? 'auto · '+fmtUSD0(settings().riskUsd)+' risk' : '<button type="button" class="linkbtn" data-a="ctrauto" title="Size from the stop and your risk per trade">auto</button>')+'</span>';
+  return 'Contracts <span class="opt">'+(form.ctrAuto? '<span title="Sized from the stop to risk '+fmtUSD0(settings().riskUsd)+'">auto</span>' : '<button type="button" class="linkbtn" data-a="ctrauto" title="Size from the stop and your risk per trade">auto</button>')+'</span>';
 }
 
 function numIn(k, label, o){
@@ -1080,14 +1137,14 @@ function renderTrades(){
         '<span class="tiny faint">'+sub+'</span><span class="spacer"></span>'+
         (editing?'<button class="btn" data-a="cancel">Cancel</button>':'')+'</div>';
   h+='<div class="entry"><div>';
-  h+='<div class="fgrid">'+
-     '<div class="f"><label for="in-dt">Entry time</label><input class="dt" type="datetime-local" id="in-dt" data-f="dt" value="'+esc(form.dt||"")+'"></div>'+
-     '<div class="f"><label for="in-exitT">Exit time <span class="opt">optional</span></label><input class="dt" style="width:120px" type="time" id="in-exitT" data-f="exitT" value="'+esc(form.exitT||"")+'"></div>'+
+  h+='<div class="fgrid cols">'+
+     '<div class="f w2"><label for="in-dt">Entry time</label><input class="dt" type="datetime-local" id="in-dt" data-f="dt" value="'+esc(form.dt||"")+'"></div>'+
+     '<div class="f"><label for="in-exitT">Exit time <span class="opt">optional</span></label><input class="dt" type="time" id="in-exitT" data-f="exitT" value="'+esc(form.exitT||"")+'"></div>'+
      '<div class="f"><label for="in-instrument">Instrument</label><select id="in-instrument" data-f="instrument">'+Object.keys(INSTR).map(function(k){ return '<option'+(form.instrument===k?" selected":"")+'>'+k+'</option>'; }).join("")+'</select></div>'+
-     '<div class="f"><span class="lbl">Direction</span><div class="seg" role="group" aria-label="Direction" id="dirSeg"><button type="button" data-v="long" aria-pressed="'+(form.direction==="long")+'">Long</button><button type="button" data-v="short" aria-pressed="'+(form.direction==="short")+'">Short</button></div></div>'+
+     '<div class="f w2"><span class="lbl">Direction</span><div class="seg" role="group" aria-label="Direction" id="dirSeg"><button type="button" data-v="long" aria-pressed="'+(form.direction==="long")+'">Long</button><button type="button" data-v="short" aria-pressed="'+(form.direction==="short")+'">Short</button></div></div>'+
      /* only while editing: a trade logged under the wrong tab is moved from here */
-     (editing? '<div class="f"><span class="lbl">Logged as</span><div class="seg" role="group" aria-label="Live or backtest" id="btSeg"><button type="button" data-k="live" aria-pressed="'+!form.backtest+'">Live</button><button type="button" data-k="backtest" aria-pressed="'+!!form.backtest+'" title="Taken in replay mode. Kept out of every live number.">Backtest</button></div></div>' : '')+
-     '</div><div class="fgrid">'+
+     (editing? '<div class="f w2"><span class="lbl">Logged as</span><div class="seg" role="group" aria-label="Live or backtest" id="btSeg"><button type="button" data-k="live" aria-pressed="'+!form.backtest+'">Live</button><button type="button" data-k="backtest" aria-pressed="'+!!form.backtest+'" title="Taken in replay mode. Kept out of every live number.">Backtest</button></div></div>' : '')+
+     '</div><div class="fgrid cols">'+
      numIn("entry","Entry")+numIn("stop","Stop loss")+numIn("target","Target")+numIn("exit","Exit")+
      numIn("contracts",ctrLabel(),{s:1,int:1})+
      numIn("fees","Fees $",{s:1,opt:isNum(af)?"auto":"",ph:isNum(af)?af.toFixed(2):"0"})+
@@ -1419,8 +1476,8 @@ function renderCalendar(){
       var iso=addDays(start,w*7+j), inMonth=iso.slice(0,7)===calMonth, dn=+iso.slice(8), t=by[iso];
       if(j===6){
         var wStart=addDays(start,w*7);
-        h+='<div class="cell week'+(inMonth?"":" adj")+(wn?" has":"")+'"'+(wn?' data-week="'+wStart+'" tabindex="0" role="button" aria-label="Week '+(w+1)+', '+fmtUSD(wp)+', '+wn+' trades"':'')+'><span class="d">'+dn+'</span><span class="wk">Week '+(w+1)+'</span>'+
-           '<span class="p '+(wn?cls(wp):"")+'">'+(wn?calMoney(wp):calMoney(0))+'</span><span class="c">'+wn+' trade'+(wn===1?"":"s")+'</span></div>';
+        h+='<div class="cell week'+(inMonth?"":" adj")+(wn?" has":"")+'"'+(wn?' data-week="'+wStart+'" tabindex="0" role="button" aria-label="Week '+(w+1)+', '+fmtUSD(wp)+', '+wn+' trades"':'')+'><span class="d">'+dn+'</span><span class="wk"><i>Week </i><i class="wks">W</i>'+(w+1)+'</span>'+
+           (wn? '<span class="p '+cls(wp)+'">'+calMoney(wp)+'</span><span class="c">'+wn+' trade'+(wn===1?"":"s")+'</span>' : '')+'</div>';
         continue;
       }
       var c="cell"+(t?" has "+cls(t.pnl):"")+(inMonth?"":" adj")+(iso===today?" today":"");
@@ -2063,6 +2120,7 @@ function setSyncChip(state, detail){
             fail:["red","Sync failed"], ok:["ok", lastSyncAt? "Synced "+pad(d.getHours())+":"+pad(d.getMinutes()) : "Synced"] };
   var m=map[state]||map.ok;
   c.setAttribute("data-s", m[0]); t.textContent=m[1];
+  c.setAttribute("data-short", state==="ok"||!map[state]? "Synced" : m[1]);
   c.title = detail || (state==="offline" ? "Saved here. This will upload when you reconnect."
           : state==="out" ? "Click to sign in." : state==="fail" ? "Click to retry." : "Click to sync now.");
 }
@@ -2639,6 +2697,7 @@ if(!AI_ON){ var askTab=$('#tabs [data-t="ask"]'); if(askTab) askTab.remove(); }
 /* the Alt numbers in the sidebar come from VIEWS, so adding a tab can't leave a stale one */
 $$("#tabs button").forEach(function(b){ var k=$("kbd",b), i=VIEWS.indexOf(b.dataset.t); if(k && i>=0) k.textContent="Alt "+(i+1); });
 $("#settingsBtn").title="Settings — Alt "+(VIEWS.length+1);
+$("#settingsBtn kbd").textContent="Alt "+(VIEWS.length+1);
 var TITLES={};
 /* Live | Backtest at the top of Trades, Calendar and Analytics. One switch for
    all three, so opening the calendar after logging a backtest shows the
