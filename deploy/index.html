@@ -695,11 +695,10 @@ td .tags{flex-wrap:nowrap}
 .chin{width:100%;max-width:780px;display:flex;flex-direction:column;align-items:center;text-align:center}
 .chbrand{display:flex;align-items:center;gap:10px;font-family:var(--serif);font-size:22px;font-weight:600;color:var(--text-dim)}
 .chbrand svg{width:17px;height:17px;display:block}
-.chq{font-family:var(--serif);font-size:clamp(28px,4.4vw,42px);font-weight:500;letter-spacing:-.018em;line-height:1.12;margin:22px 0 10px}
-.chsub{color:var(--text-dim);font-size:13.5px;margin:0 0 36px}
+.chq{font-family:var(--serif);font-size:clamp(28px,4.4vw,42px);font-weight:500;letter-spacing:-.018em;line-height:1.12;margin:22px 0 38px}
 .chcards{display:grid;grid-template-columns:1fr 1fr;gap:18px;width:100%}
 .chcard{appearance:none;border:none;text-align:left;font-family:var(--sans);color:var(--text);cursor:pointer;
-  position:relative;isolation:isolate;display:flex;flex-direction:column;min-height:268px;padding:28px 28px 24px;border-radius:22px;
+  position:relative;isolation:isolate;display:flex;flex-direction:column;min-height:236px;padding:28px 28px 24px;border-radius:22px;
   background:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.022));
   box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 0 0 1px rgba(255,255,255,.07),0 30px 60px -34px #000;
   animation:rise .34s var(--ease) backwards;
@@ -713,12 +712,11 @@ td .tags{flex-wrap:nowrap}
 .chcard:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:22px}
 .chcard:active{transform:scale(.975);transition-duration:.09s}
 .chcard .k{font-size:10px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:var(--text-faint);
-  display:flex;align-items:center;gap:8px}
+  display:flex;align-items:center;gap:8px;min-height:14px}
 .chcard .k .dot{width:6px;height:6px;border-radius:50%;background:var(--text)}
 .chcard[data-mode="backtest"] .k .dot{background:var(--warn)}
 .chcard .k .cur{margin-left:auto;letter-spacing:.08em;color:var(--text-dim)}
 .chcard .t{font-family:var(--serif);font-size:44px;font-weight:500;letter-spacing:-.02em;line-height:1.05;margin-top:14px}
-.chcard .d{color:var(--text-dim);font-size:13px;line-height:1.5;margin-top:8px;max-width:32ch}
 .chcard .n{font-family:var(--serif);font-variant-numeric:lining-nums tabular-nums;font-size:27px;font-weight:500;
   letter-spacing:-.012em;line-height:1.15;margin-top:auto;padding-top:30px}
 .chcard .m{font-size:12px;color:var(--text-faint);margin-top:3px}
@@ -726,15 +724,13 @@ td .tags{flex-wrap:nowrap}
   color:var(--text-dim);background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);
   transition:transform .42s var(--spring),color .2s var(--ease),background .2s var(--ease)}
 .chcard:hover .arr,.chcard:focus-visible .arr{transform:translateX(3px);color:var(--on-accent);background:var(--accent)}
-.chfoot{margin:26px 0 0;font-size:12px;color:var(--text-faint)}
 @media(max-width:620px){
   .chooser{place-items:start center;padding:28px 16px}
-  .chsub{margin-bottom:24px}
+  .chq{margin-bottom:26px}
   .chcards{grid-template-columns:1fr;gap:12px}
   .chcard{min-height:0;padding:22px 22px 20px;border-radius:18px}
   .chcard .t{font-size:34px;margin-top:10px}
   .chcard .n{padding-top:20px;font-size:23px}
-  .chfoot kbd,.chfoot .kb{display:none}
 }
 
 /* ======================= the ledger layer ======================= */
@@ -1175,7 +1171,7 @@ function setupFieldInner(){
       return (setupEdit && !retired)? '<span class="chip">'+b+'<button type="button" class="sx" data-setup-rm="'+esc(n)+'" aria-label="Take '+esc(n)+' off your setups" title="Take off the list. Trades already tagged keep it.">×</button></span>' : b;
     }).join("")+'</div>';
   }
-  h+='<span class="setupadd"><input class="txt" id="setupNew" maxlength="'+SETUP_MAX_LEN+'" autocomplete="off" placeholder="'+(list.length? "New setup" : "Add your first setup")+'" aria-label="New setup name"><button type="button" class="btn sm" data-a="setupadd">Add</button></span></div>';
+  h+='<span class="setupadd"><input class="txt" id="setupNew" maxlength="'+SETUP_MAX_LEN+'" autocomplete="off" placeholder="New setup" aria-label="New setup name"><button type="button" class="btn sm" data-a="setupadd">Add</button></span></div>';
   return h;
 }
 function refreshSetupField(focusNew){
@@ -1255,17 +1251,13 @@ function renderTrades(){
      switch below is flipped while editing it — saving then moves it across */
   var moving=editing && !!form.backtest!==bt;
   var title=editing? (bt?"Edit backtest #":"Edit trade #")+N.get(form.id) : bt? "New backtest trade" : "New trade";
-  var sub=moving? (form.backtest? "Saving moves it to Backtest, out of your live stats." : "Saving moves it to Live, into your live stats.")
-        : editing? "Change anything, then save."
-        : bt? "A trade taken in replay mode. It has its own log, calendar and analytics, and never touches your live numbers."
-        : "The numbers, the setup and your state of mind. <kbd>Ctrl</kbd> <kbd>Enter</kbd> saves.";
   var h=statStripHTML(bt)+'<div class="panel"><div class="entryhead"><h3>'+title+'</h3>'+
-        '<span class="tiny faint">'+sub+'</span><span class="spacer"></span>'+
+        '<span class="spacer"></span>'+
         (editing?'<button class="btn" data-a="cancel">Cancel</button>':'')+'</div>';
   h+='<div class="entry"><div>';
   h+='<div class="fgrid cols">'+
      '<div class="f w2"><label for="in-dt">Entry time</label><input class="dt" type="datetime-local" id="in-dt" data-f="dt" value="'+esc(form.dt||"")+'"></div>'+
-     '<div class="f"><label for="in-exitT">Exit time <span class="opt">optional</span></label><input class="dt" type="time" id="in-exitT" data-f="exitT" value="'+esc(form.exitT||"")+'"></div>'+
+     '<div class="f"><label for="in-exitT">Exit time</label><input class="dt" type="time" id="in-exitT" data-f="exitT" value="'+esc(form.exitT||"")+'"></div>'+
      '<div class="f"><label for="in-instrument">Instrument</label><select id="in-instrument" data-f="instrument">'+Object.keys(INSTR).map(function(k){ return '<option'+(form.instrument===k?" selected":"")+'>'+k+'</option>'; }).join("")+'</select></div>'+
      '<div class="f w2"><span class="lbl">Direction</span><div class="seg" role="group" aria-label="Direction" id="dirSeg"><button type="button" data-v="long" aria-pressed="'+(form.direction==="long")+'">Long</button><button type="button" data-v="short" aria-pressed="'+(form.direction==="short")+'">Short</button></div></div>'+
      /* only while editing: a trade logged under the wrong tab is moved from here */
@@ -1278,11 +1270,11 @@ function renderTrades(){
      '</div><div class="fgrid">'+
      '<div class="f" id="setupField">'+setupFieldInner()+'</div>'+
      '<div class="f"><span class="lbl">State of mind</span>'+mindSegHTML()+'</div>'+
-     '</div><div class="fgrid"><div class="f" style="flex:1"><label for="in-notes">Notes <span class="opt">a sentence or two</span></label><textarea id="in-notes" data-f="notes" rows="2" placeholder="Why you took it, and what you\'d do differently">'+esc(form.notes)+'</textarea></div></div>';
+     '</div><div class="fgrid"><div class="f" style="flex:1"><label for="in-notes">Notes</label><textarea id="in-notes" data-f="notes" rows="2">'+esc(form.notes)+'</textarea></div></div>';
   h+='<div class="paste'+(form.shots.length>1?" many":"")+'" id="pasteZone" tabindex="0" aria-label="Screenshot, optional: paste with Ctrl+V, drop an image, or click to choose">'+shotsInner()+'<input type="file" id="fileIn" accept="image/*" multiple hidden></div>';
   h+='<div class="results" id="results">'+resultsInner(c)+'<span class="spacer"></span><span class="formmsg" id="formMsg"></span>'+
      (editing?'<button class="btn danger" data-a="delete">Delete</button>':'<button class="btn" data-a="clear">Clear</button>')+
-     '<button class="btn primary" data-a="save">'+(moving?(form.backtest?"Move to Backtest":"Move to Live"):editing?"Save changes":bt?"Save backtest":"Save trade")+'</button></div>';
+     '<button class="btn primary" data-a="save" title="Ctrl Enter">'+(moving?(form.backtest?"Move to Backtest":"Move to Live"):editing?"Save changes":bt?"Save backtest":"Save trade")+'</button></div>';
   h+='</div></div></div>';
   h+=listHTML(N, bt);
   host.innerHTML=h;
@@ -1291,10 +1283,10 @@ function renderTrades(){
   refreshExportChip();
 }
 function shotsInner(){
-  if(!form.shots.length) return '<div class="hint"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M20.5 15.5 16 11 5.5 20"/></svg><b>Screenshot</b><span>optional — for the trades worth studying. Paste with <kbd>Ctrl</kbd> <kbd>V</kbd>, drop an image, or tap to choose.</span></div>';
+  if(!form.shots.length) return '<div class="hint"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M20.5 15.5 16 11 5.5 20"/></svg><b>Screenshot</b><span>Paste, drop or tap</span></div>';
   return '<div class="thumbs">'+form.shots.map(function(s,i){
     return '<div class="t"><img data-zoom '+(s.url?'src="'+s.url+'"':'data-img="'+esc(s.id)+'"')+' alt="Screenshot '+(i+1)+'"><span class="cap">'+s.w+'×'+s.h+' · '+Math.round(s.bytes/1024)+' KB</span><button type="button" class="x" data-rm="'+i+'" title="Remove">×</button></div>';
-  }).join("")+'</div><div class="tiny faint" style="text-align:center">Paste again to add another</div>';
+  }).join("")+'</div>';
 }
 function resultsInner(c){
   var oc=c.outcome;
@@ -1492,9 +1484,9 @@ function viewTrade(id){
   body+='<div class="vwkv">'+kv("Instrument",esc(t.instrument||"—"))+kv("Entry",fmtP(t.entry))+kv("Stop loss",fmtP(t.stop))+
         kv("Target",fmtP(t.target))+kv("Exit",fmtP(t.exit))+kv("Contracts",isNum(t.contracts)?t.contracts:"—")+
         kv("Fees",c.fees? fmtUSD(c.fees) : "—")+kv("Gross P&amp;L",fmtUSD(c.gross,true))+'</div>';
-  body+='<div class="vwnotes"><h4>Notes</h4>'+(t.notes? '<p>'+esc(t.notes)+'</p>' : '<p class="faint tiny">Nothing written down for this one.</p>')+'</div>';
+  if(t.notes) body+='<div class="vwnotes"><h4>Notes</h4><p>'+esc(t.notes)+'</p></div>';
   if((t.aiTags||[]).length) body+='<div class="vwnotes"><h4>Tags</h4>'+tagPills(t.aiTags)+
-    '<p class="tiny faint" style="margin:8px 0 0">Read out of your own notes above, in a fixed vocabulary, so they can be counted. Not a judgement of the trade.</p></div>';
+    '</div>';
   body+='<div class="row" style="margin-top:16px"><span class="spacer"></span><button class="btn" data-v="close">Close</button>'+
         '<button class="btn danger" data-v="del">Delete</button><button class="btn primary" data-v="edit">Edit</button></div>';
   var m=modal('<div class="vw">'+body+'</div>');
@@ -1611,7 +1603,7 @@ function renderCalendar(){
          (t?'<span class="p">'+calMoney(t.pnl)+'</span><span class="c">'+t.n+' trade'+(t.n===1?"":"s")+'</span>':'')+'</div>';
     }
   }
-  h+='</div><p class="tiny faint" style="margin-top:10px">Click a day to see its trades. Days use the date and time on each trade.</p>';
+  h+='</div>';
   $("#v-calendar").innerHTML=h;
 }
 /* Clicking a day used to throw you over to the Trades tab with a filter on, which
@@ -1641,14 +1633,14 @@ function rangeModal(fromIso, toIso, heading){
         '<span class="dmtop"><b class="dmnum">#'+N.get(t.id)+'</b><span class="dmtime">'+fmtTime(t.dt)+'</span>'+
         '<span class="pill inst">'+esc(t.instrument||"")+'</span>'+dirPill(t.direction)+
         (c.outcome? '<span class="pill '+c.outcome+'">'+(c.outcome==="win"?"Win":c.outcome==="loss"?"Loss":"Breakeven")+'</span>':'')+'</span>'+
-        '<span class="dmnote'+(t.notes?"":" faint")+'">'+(t.notes? esc(t.notes) : "Nothing written down")+'</span>'+
+        (t.notes? '<span class="dmnote">'+esc(t.notes)+'</span>' : '')+
       '</span>'+
       '<span class="dmnums"><span class="dmpnl '+(c.pnl>0.004?"go":c.pnl<-0.004?"bad":"")+'">'+fmtUSD(c.pnl,true)+'</span>'+
         '<span class="dmr">'+fmtR(c.R)+'</span></span>'+
     '</button>';
   }).join("")+'</div>';
 
-  body+='<div class="row dmfoot"><span class="tiny faint">Click a trade to open it.</span><span class="spacer"></span>'+
+  body+='<div class="row dmfoot"><span class="spacer"></span>'+
     (rows.length? '<button class="btn" data-dm="log">Show in the log</button>':'')+
     '<button class="btn primary" data-dm="close">Close</button></div>';
 
@@ -1748,7 +1740,7 @@ function chSetupPnl(T){
     F.p.push(txt(lx,y+bh/2,fmtUSD0(r.pnl)+" · "+r.n,{b:"middle",a:r.pnl<0?"end":"start",cls:"val"}));
     F.p.push('<rect class="hit" x="0" y="'+(F.y0+gap*i)+'" width="'+F.w+'" height="'+gap+'"'+tip('<b>'+esc(r.k)+'</b>\n'+fmtUSD(r.pnl,true)+' over '+r.n+' trade'+(r.n===1?"":"s"))+'/>'); });
   F.p.push('<line class="zero" x1="'+x0+'" x2="'+x0+'" y1="'+F.y0+'" y2="'+F.y1+'"/>');
-  return {svg:svgOut(F,"P&L by setup"), legend:legend([{c:COL.go,l:"Net positive"},{c:COL.alert,l:"Net negative"}]), readout:"The number after the dollars is how many trades it's based on.", table:[["Setup","Trades","P&L"], rows.map(function(r){ return [r.k,r.n,fmtUSD(r.pnl,true)]; })]};
+  return {svg:svgOut(F,"P&L by setup"), legend:legend([{c:COL.go,l:"Net positive"},{c:COL.alert,l:"Net negative"}]), readout:"", table:[["Setup","Trades","P&L"], rows.map(function(r){ return [r.k,r.n,fmtUSD(r.pnl,true)]; })]};
 }
 function chSetupWin(T){
   var rows=bySetup(T), F=frame(CW.half,Math.max(120,rows.length*30+36),[10,130,26,64]), gap=(F.y1-F.y0)/rows.length, bh=Math.min(16,gap-8), xs=lin(0,100,F.x0,F.x1);
@@ -1758,7 +1750,7 @@ function chSetupWin(T){
     if(dec) F.p.push(hbar(y,F.x0,Math.max(F.x0+1,xs(wr)),bh,col));
     F.p.push(txt((dec?xs(wr):F.x0)+6,y+bh/2,(dec?Math.round(wr)+"%":"—")+"  n = "+r.n,{b:"middle",cls:r.n>=10?"val":""}));
     F.p.push('<rect class="hit" x="0" y="'+(F.y0+gap*i)+'" width="'+F.w+'" height="'+gap+'"'+tip('<b>'+esc(r.k)+'</b>\n'+r.w+' win · '+r.l+' loss'+(r.n<10?'\nUnder 10 trades — too few to read much into':''))+'/>'); });
-  return {svg:svgOut(F,"Win rate by setup"), legend:legend([{c:COL.brass,l:"10 trades or more"},{c:COL.boneFaint,l:"Fewer than 10"}]), readout:"Breakevens are left out of the win rate.", table:[["Setup","Win","Loss","Win rate"], rows.map(function(r){ var d=r.w+r.l; return [r.k,r.w,r.l,d?Math.round(r.w/d*100)+"%":"—"]; })]};
+  return {svg:svgOut(F,"Win rate by setup"), legend:legend([{c:COL.brass,l:"10 trades or more"},{c:COL.boneFaint,l:"Fewer than 10"}]), readout:"", table:[["Setup","Win","Loss","Win rate"], rows.map(function(r){ var d=r.w+r.l; return [r.k,r.w,r.l,d?Math.round(r.w/d*100)+"%":"—"]; })]};
 }
 function chRDist(T){
   var vals=T.map(function(t){return t.c.R;}).filter(isNum); if(!vals.length) return null;
@@ -1886,7 +1878,7 @@ function renderAnalytics(){
   /* the page is drawn from whichever side the tabs are on; the other side is
      only used for the one table that sets the two against each other */
   var bt=mode==="backtest", T=ALL.filter(inMode), O=ALL.filter(function(t){ return !inMode(t); });
-  var h='<h2>'+(bt?"Backtest analytics":"Analytics")+'</h2><p class="sub">'+(bt?"Your replay-mode trades only — nothing here comes from live trading. ":"What the log says so far. ")+'With small samples, read the trade counts before the percentages.</p>';
+  var h='';
   h+='<div class="filters"><div class="f"><span class="lbl">Range</span><div class="seg" role="group" aria-label="Range">'+[["all","All time"],["week","This week"],["month","This month"],["30","Last 30 days"],["custom","Dates"]].map(function(p){ return '<button type="button" data-an="'+p[0]+'" aria-pressed="'+(anF.preset===p[0])+'">'+p[1]+'</button>'; }).join("")+'</div></div>'+
      (anF.preset==="custom"?'<div class="f"><label for="anFrom">From</label><input type="date" id="anFrom" value="'+anF.from+'"></div><div class="f"><label for="anTo">To</label><input type="date" id="anTo" value="'+anF.to+'"></div>':'')+'</div>';
   if(!T.length){ $("#v-analytics").innerHTML=h+'<div class="empty" style="margin-top:12px">'+(bt?"No backtest trades in this range yet.":"No trades in this range yet.")+'</div>'; return; }
@@ -1911,12 +1903,12 @@ function renderAnalytics(){
   var P=[{q:"Cumulative P&L",r:chCumulative(T),wide:1},{q:"Result distribution (R)",r:chRDist(T),need:"Needs trades with an entry and stop."},{q:"Entry time (Shanghai)",r:chEntryTime(T),need:"Needs trades with a date and time."}];
   if(T.some(function(t){ return t.setup; })) P.push({q:"P&L by setup",r:chSetupPnl(T)},{q:"Win rate by setup",r:chSetupWin(T)});
   h+='<div class="charts">';
-  P.forEach(function(p){ h+='<div class="chartp'+(p.wide?" wide":"")+'"><p class="q">'+esc(p.q)+'</p>'+(p.r? p.r.svg+(p.r.legend||"")+'<p class="readout">'+p.r.readout+'</p><details><summary>Show as table</summary>'+tableHTML(p.r.table)+'</details>' : '<div class="empty">'+esc(p.need||"Not enough trades yet.")+'</div>')+'</div>'; });
+  P.forEach(function(p){ h+='<div class="chartp'+(p.wide?" wide":"")+'"><p class="q">'+esc(p.q)+'</p>'+(p.r? p.r.svg+(p.r.legend||"")+(p.r.readout? '<p class="readout">'+p.r.readout+'</p>' : '')+'<details><summary>Show as table</summary>'+tableHTML(p.r.table)+'</details>' : '<div class="empty">'+esc(p.need||"Not enough trades yet.")+'</div>')+'</div>'; });
   var ev=exitsVsPlan(T);
   h+='<div class="chartp"><p class="q">Exits against the plan</p>'+(ev? tableHTML(ev.table)+'<p class="readout">'+ev.readout+'</p>' : '<div class="empty">Needs trades with a stop and a target.</div>')+'</div>';
   var bm=byMind(T);
-  h+='<div class="chartp"><p class="q">By state of mind</p>'+(bm? tableHTML(bm)+'<p class="readout">How you felt going in, as tagged when you logged it. Compare the profit factor of Planned against the rest.</p>' : '<div class="empty">Tag your state of mind when you log a trade and this fills in.</div>')+'</div>';
-  h+='<div class="chartp"><p class="q">By day of the week</p>'+tableHTML(byWeekday(T))+'<p class="readout">Days use the date and time on each trade.</p></div>';
+  h+='<div class="chartp"><p class="q">By state of mind</p>'+(bm? tableHTML(bm)+'' : '<div class="empty">Tag your state of mind when you log a trade and this fills in.</div>')+'</div>';
+  h+='<div class="chartp"><p class="q">By day of the week</p>'+tableHTML(byWeekday(T))+'</div>';
   h+='<div class="chartp"><p class="q">Breakdown</p>'+tableHTML(breakdown(T))+'</div>';
   /* Does the edge you found in replay show up when the money is real? The one
      place on either page where the two sides meet, and only once both have
@@ -1925,11 +1917,11 @@ function renderAnalytics(){
     var L=bt? O : T, B=bt? T : O;
     function pfCell(X){ var w=0, l=0; X.forEach(function(t){ if(t.c.pnl>0) w+=t.c.pnl; else l-=t.c.pnl; }); return l>0? (w/l).toFixed(2) : w>0? "∞" : "—"; }
     h+='<div class="chartp"><p class="q">Live against backtest</p>'+tableHTML([["","Trades","Win rate","Net P&L","Avg R","Profit factor"],[statRow("Live",L).concat([pfCell(L)]), statRow("Backtest",B).concat([pfCell(B)])]])+
-      '<p class="readout">Same range, side by side. The rest of this page is '+(bt?"backtest":"live")+' trades only.</p></div>';
+      '</div>';
   }
   var tb=tagBreakdown(T);
   if(tb) h+='<div class="chartp"><p class="q">By tag</p>'+tableHTML(tb)+
-    '<p class="readout">Worst first. A trade can carry several tags, so these rows overlap and do not add up to the total.</p></div>';
+    '</div>';
   h+='</div>';
   $("#v-analytics").innerHTML=h;
 }
@@ -2081,23 +2073,22 @@ function renderData(){
   var host=$("#v-data"); if(!host) return;   /* the settings panel is closed */
   var st=settings(), n=0, bytes=0; S.trades.forEach(function(t){ (t.screenshots||[]).forEach(function(s){ n++; bytes+=s.bytes||0; }); });
   var ch=changedSinceExport(), origin=location.protocol==="file:"? "file:// — local file" : location.origin;
-  var h='<p class="sub" style="margin:0 0 16px">'+(cloudOn()? 'Your trades sync to your own database and are on every device you sign in to. Exports are a backup that does not depend on that database still being there.' : 'This browser holds the only copy until you export. Keep exports somewhere other than this computer.')+'</p>';
+  var h='';
   if(cloudOn()){
     var who=session&&session.user? session.user.email : null, pend=0;
     h+='<div class="panel"><h4>Sync</h4><dl class="kv"><dt>Signed in as</dt><dd>'+(who? esc(who) : '<span class="warn">not signed in — changes stay on this device</span>')+'</dd>'+
        '<dt>Last sync</dt><dd>'+(lastSyncAt? new Date(lastSyncAt).toLocaleString() : "not yet this session")+'</dd>'+
        '<dt>Database</dt><dd class="mono tiny">'+esc(CLOUD.url.replace(/^https?:\/\//,""))+'</dd></dl>'+
        '<div class="row">'+(who? '<button class="btn" data-d="syncnow">Sync now</button><button class="btn" data-d="signout">Sign out of this device</button>' : '<button class="btn primary" data-d="signin">Sign in</button>')+'</div>'+
-       (who? '<p class="tiny faint" style="margin-bottom:0">Signing out leaves this browser\'s copy in place and stops it syncing. It does not delete anything.</p>' : '<p class="tiny faint" style="margin-bottom:0">Trades you log now stay on this device until you sign in.</p>')+'</div>';
+       (who? '' : '')+'</div>';
   }
   if(AI_ON && cloudOn()){
     var todo=needsTags().length, pb=playbook(), why=aiWhyNot();
     var dirHint=setupList().join(" · ")||"none yet — add them from the Setup field when you log a trade";
     h+='<div class="panel"><h4>AI labelling</h4>'+
-      '<p class="tiny muted" style="margin-top:0">Reads the notes you already wrote and puts them into a fixed vocabulary, so the same thing gets the same name every time and can be counted. It reads your notes back to you — it does not judge the trade, and it never writes a label the notes don\'t support.</p>'+
-      '<div class="f"><label for="aiPlay">Your setups <span class="opt">one per line — the labeller only knows what you tell it here</span></label>'+
+      ''+
+      '<div class="f"><label for="aiPlay">Your setups</label>'+
       '<textarea id="aiPlay" data-set="playbook" rows="6" placeholder="P1 — long. Sweep of the Asian low, then reclaim.&#10;P3 — short. Failed breakout above the overnight high.&#10;D1 — either. Discretionary, outside the plan.">'+esc(pb)+'</textarea></div>'+
-      '<p class="tiny faint">Your setups: <span class="mono">'+esc(dirHint)+'</span>. The labeller only fills a trade whose setup is blank, and only with a name on this list. Leave the description empty and every setup comes back unlabelled — there is nothing for it to match against.</p>'+
       '<div class="row"><button class="btn'+(todo&&pb?" primary":"")+'" data-d="tag"'+((aiBusy||!todo||why)?" disabled":"")+'>'+
         (todo? "Label "+todo+" trade"+(todo===1?"":"s") : "Nothing to label")+'</button>'+
       '<span class="tiny faint" id="aiTagMsg">'+(why? esc(why) : !todo? "Every trade with notes is labelled." : !pb? "Tags will be found; setups need the list above." : "")+'</span></div>'+
@@ -2106,21 +2097,21 @@ function renderData(){
   }
   h+='<div class="grid2"><div class="panel"><h4>Export</h4><p class="tiny muted" style="margin-top:0">'+(S.meta.lastExportAt?'Last export '+new Date(S.meta.lastExportAt).toLocaleString()+'. ':'Never exported. ')+'<b class="'+(ch>10?"bad":ch>5?"warn":"")+'">'+ch+' change'+(ch===1?"":"s")+'</b> since.</p>'+
      '<div class="row"><button class="btn primary" data-d="full">Export with screenshots</button><button class="btn" data-d="lite">Export without</button></div>'+
-     '<p class="tiny faint" style="margin-bottom:0">With screenshots is the complete backup. Without is small and readable; screenshots stay only in this browser.</p></div>';
-  h+='<div class="panel"><h4>Import</h4><p class="tiny muted" style="margin-top:0">Merges trade by trade. New trades are added; a trade that differs in both places asks which to keep.</p><label class="btn" style="display:inline-block">Choose export file…<input type="file" id="importFile" accept="application/json,.json" hidden></label></div></div>';
+     '</div>';
+  h+='<div class="panel"><h4>Import</h4><label class="btn" style="display:inline-block">Choose export file…<input type="file" id="importFile" accept="application/json,.json" hidden></label></div></div>';
   h+='<div class="grid2"><div class="panel"><h4>Storage</h4><dl class="kv"><dt>Where it lives</dt><dd>'+esc(origin)+'</dd><dt>Persistent storage</dt><dd id="persistTxt">checking…</dd><dt>Used</dt><dd id="usageTxt">checking…</dd>'+
      '<dt>Trades</dt><dd>'+S.trades.size+'</dd><dt>Screenshots</dt><dd>'+n+' · '+(bytes/1048576).toFixed(1)+' MB</dd></dl>'+
-     '<p class="tiny faint" style="margin-bottom:0">'+(cloudOn()? 'This is the local cache. The database is the real copy, so clearing this browser costs you nothing as long as you can sign back in.' : 'The data belongs to the page\'s address: opening the file from disk and from a website gives two separate journals. Always open it the same way, in Chrome or Edge, in a normal window.')+'</p></div>';
+     '</div>';
   h+='<div class="panel"><h4>Defaults for a new trade</h4><div class="fgrid"><div class="f"><label for="setInst">Instrument</label><select id="setInst" data-set="instrument">'+Object.keys(INSTR).map(function(k){ return '<option'+(st.instrument===k?" selected":"")+'>'+k+'</option>'; }).join("")+'</select></div>'+
      '<div class="f"><label for="setCtr">Contracts</label><input class="num s" id="setCtr" data-set="contracts" value="'+st.contracts+'" inputmode="numeric"></div>'+
-     '<div class="f"><label for="setRisk">Risk per trade $</label><input class="num" id="setRisk" data-set="riskUsd" value="'+(isNum(st.riskUsd)?st.riskUsd:"")+'" inputmode="decimal" placeholder="off"></div>'+
-     '<div class="f"><label for="setFee">Fees per contract $</label><input class="num" id="setFee" data-set="feePerCtr" value="'+(isNum(st.feePerCtr)?st.feePerCtr:"")+'" inputmode="decimal" placeholder="none"></div></div>'+
-     '<p class="tiny faint" style="margin-bottom:0">A new trade starts with the last trade\'s instrument and contracts; these apply when there isn\'t one. With a risk per trade set, contracts are sized from the entry and stop instead, rounded down. Leave it empty to turn that off.</p>'+
-     '<p class="tiny faint" style="margin-bottom:0">Fees per contract is the round trip — commission and exchange fees, in and out. A new trade fills its Fees from it, so every P&amp;L is net. Changing it later leaves trades already saved as they are.</p></div></div>';
-  h+='<div class="panel"><h4>Breakeven</h4><div class="fgrid"><div class="f"><label for="setBe">Within ± R</label><input class="num s" id="setBe" data-set="beR" value="'+(isNum(st.beR)&&st.beR>0?st.beR:"")+'" inputmode="decimal" placeholder="off"></div></div>'+
-     '<p class="tiny faint" style="margin-bottom:0">A trade that closes within this many R of entry, either way, counts as breakeven instead of a win or a loss — in the log, the win rate and Analytics. Its P&amp;L is unchanged. Leave it empty for exact zero only.</p></div>';
-  if(cloudOn()) h+='<div class="panel"><h4>Refresh this device</h4><p class="tiny muted" style="margin-top:0">Throws away this browser\'s cached copy and downloads everything again from the database. Nothing is deleted anywhere else — use it if this device looks out of step.</p><button class="btn" data-d="recache">Re-download everything</button></div>';
-  h+='<div class="panel warn"><h4>Reset</h4><p class="tiny" style="margin-top:0">'+(cloudOn()? 'Deletes every trade and screenshot <b>everywhere</b> — this browser, the database, and every other device you have signed in. Can\'t be undone; export first.' : 'Deletes every trade and screenshot in this browser. Can\'t be undone — export first.')+'</p><button class="btn danger" data-d="reset">Delete everything…</button></div>';
+     '<div class="f"><label for="setRisk" title="Contracts are sized from the entry and stop to risk this much. Empty turns it off.">Risk per trade $</label><input class="num" id="setRisk" data-set="riskUsd" value="'+(isNum(st.riskUsd)?st.riskUsd:"")+'" inputmode="decimal" placeholder="off"></div>'+
+     '<div class="f"><label for="setFee" title="Round trip, per contract. Fills Fees on a new trade.">Fees per contract $</label><input class="num" id="setFee" data-set="feePerCtr" value="'+(isNum(st.feePerCtr)?st.feePerCtr:"")+'" inputmode="decimal" placeholder="none"></div></div>'+
+     ''+
+     '</div></div>';
+  h+='<div class="panel"><h4>Breakeven</h4><div class="fgrid"><div class="f"><label for="setBe" title="A trade closing within this many R of entry counts as breakeven. Empty means exact zero only.">Within ± R</label><input class="num s" id="setBe" data-set="beR" value="'+(isNum(st.beR)&&st.beR>0?st.beR:"")+'" inputmode="decimal" placeholder="off"></div></div>'+
+     '</div>';
+  if(cloudOn()) h+='<div class="panel"><h4>Refresh this device</h4><button class="btn" data-d="recache" title="Downloads everything again from the database. Nothing is deleted anywhere else.">Re-download everything</button></div>';
+  h+='<div class="panel warn"><h4>Reset</h4><p class="tiny" style="margin-top:0">'+(cloudOn()? 'Deletes every trade and screenshot <b>everywhere</b>. Can\'t be undone.' : 'Deletes every trade and screenshot in this browser. Can\'t be undone.')+'</p><button class="btn danger" data-d="reset">Delete everything…</button></div>';
   host.innerHTML=h;
   if(navigator.storage&&navigator.storage.persisted) navigator.storage.persisted().then(function(p){ var el=$("#persistTxt"); if(el) el.innerHTML=p?'<span class="go">granted</span>':'<span class="warn">not granted</span> <button class="btn sm" data-d="persist">Request</button>'; });
   else $("#persistTxt").textContent="not supported";
@@ -2440,7 +2431,7 @@ function showSignIn(){
   var m=document.createElement("div"); m.className="modal"; m.id="signin";
   m.innerHTML='<div class="box" role="dialog" aria-modal="true">'+
     '<h3>Sign in to sync</h3>'+
-    '<p class="muted tiny" style="margin-top:4px">Your trades live in your own database. Enter your email and you get a one-time sign-in link \u2014 no password to remember or lose.</p>'+
+    ''+
     '<input class="txt" id="siEmail" type="email" autocomplete="email" placeholder="you@example.com" style="width:100%">'+
     '<p class="tiny muted" id="siMsg" style="min-height:18px;margin:8px 0 0"></p>'+
     '<div class="row" style="margin-top:8px"><span class="spacer"></span>'+
@@ -2752,7 +2743,7 @@ function renderAsk(){
   var old=$("#askIn"), draft=old? old.value : "", hadFocus = old && document.activeElement===old;
   var why=aiWhyNot();
   var h='<div class="askwrap'+(askLog.length?"":" start")+'">';
-  h+='<h2>Ask your journal</h2><p class="sub">Every trade you have logged goes up with the question, and the answer is drawn only from that. Where the journal is silent, so is the answer.</p>';
+  h+='<h2>Ask your journal</h2>';
   h+='<div class="asklog" id="askLog">';
   if(!askLog.length){
     h+='<div class="askempty"><b>'+(S.trades.size? 'Ask anything about the '+S.trades.size+' trade'+(S.trades.size===1?"":"s")+' in this journal.' : 'Nothing has been logged yet, so there is nothing to ask about.')+'</b>'+
@@ -2766,7 +2757,7 @@ function renderAsk(){
   h+='<div class="askrow"><textarea id="askIn" rows="2" placeholder="What do my losing trades have in common?"'+(why?' disabled':'')+'></textarea>'+
      '<div class="askacts"><button class="btn primary" id="askSend" data-ask="send"'+((aiBusy||why)?" disabled":"")+'>Ask</button>'+
      (askLog.length? '<button class="btn" data-ask="clear"'+(aiBusy?" disabled":"")+'>Clear</button>' : '')+'</div></div>';
-  h+='<p class="tiny faint askfoot">'+(why? esc(why) : (aiCalls==null? "" : esc(aiCalls+" AI request"+(aiCalls===1?"":"s")+" today. "))+'Enter asks, Shift Enter starts a new line.')+'</p>';
+  h+='<p class="tiny faint askfoot">'+(why? esc(why) : (aiCalls==null? "" : esc(aiCalls+" AI request"+(aiCalls===1?"":"s")+" today. ")))+'</p>';
   h+='</div>';
   v.innerHTML=h;
   var lg=$("#askLog"); if(lg) lg.scrollTop=lg.scrollHeight;   /* newest answer, not the first question */
@@ -2844,19 +2835,18 @@ function setMode(m, quiet){
   if(!quiet) renderCurrent();
 }
 function chooserCardsHTML(){
-  function card(m, kicker, title, desc){
+  function card(m, title){
     var list=(m==="backtest"? btTrades() : liveTrades()).map(function(t){ return calc(t); }).filter(function(c){ return isNum(c.pnl); });
     var net=0, w=0, l=0; list.forEach(function(c){ net+=c.pnl; if(c.outcome==="win") w++; if(c.outcome==="loss") l++; });
     var wr=(w+l)? Math.round(w/(w+l)*100)+"% win rate" : "";
     return '<button type="button" class="chcard" data-mode="'+m+'">'+
-      '<span class="k"><span class="dot" aria-hidden="true"></span>'+kicker+(modeChosen && mode===m? '<span class="cur">Open now</span>' : '')+'</span>'+
-      '<span class="t">'+title+'</span><span class="d">'+desc+'</span>'+
+      '<span class="k"><span class="dot" aria-hidden="true"></span>'+(modeChosen && mode===m? '<span class="cur">Open now</span>' : '')+'</span>'+
+      '<span class="t">'+title+'</span>'+
       (list.length? '<span class="n '+(net>0.004?"go":net<-0.004?"bad":"")+'">'+fmtUSD(net,true)+'</span><span class="m">'+list.length+' trade'+(list.length===1?"":"s")+(wr? " · "+wr : "")+'</span>'
                   : '<span class="n faint">—</span><span class="m">Nothing logged yet</span>')+
       '<span class="arr" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></span></button>';
   }
-  return card("live","Real money","Live","Your record. Every trade you took for real, and only those.")+
-         card("backtest","Replay mode","Backtest","Trades taken in replay. Kept apart from every live number.");
+  return card("live","Live")+card("backtest","Backtest");
 }
 function openChooser(){
   if(document.getElementById("chooser")) return;
@@ -2864,9 +2854,7 @@ function openChooser(){
   el.setAttribute("role","dialog"); el.setAttribute("aria-modal","true"); el.setAttribute("aria-label","Choose a journal");
   el.innerHTML='<div class="chin"><div class="chbrand"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5,26.5L16,5.5L27.5,26.5"/></svg>Logos</div>'+
     '<h2 class="chq">Which journal are you opening?</h2>'+
-    '<p class="chsub">The whole journal becomes the one you pick: trades, calendar and analytics.</p>'+
-    '<div class="chcards" id="chCards">'+chooserCardsHTML()+'</div>'+
-    '<p class="chfoot">Come back here any time from the Live / Backtest pill at the top<span class="kb">, or with <kbd>Alt</kbd> <kbd>B</kbd></span>.</p></div>';
+    '<div class="chcards" id="chCards">'+chooserCardsHTML()+'</div></div>';
   var prev=document.activeElement;
   function close(){ el.remove(); if(prev && prev.focus && document.contains(prev)) prev.focus(); }
   el.addEventListener("click",function(e){ var c=e.target.closest(".chcard"); if(!c) return; var m=c.dataset.mode; close(); setMode(m); window.scrollTo({top:0,behavior:"instant"}); });

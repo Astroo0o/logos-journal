@@ -263,6 +263,23 @@ what is set without printing the values.
 
 ---
 
+## Changes, 13 Nov 2026 — fewer words
+
+The explanatory text is gone from the page: the lines under headings, the hints
+beside labels, the footnotes under charts and tables, and the paragraphs in
+Settings. What stayed is anything that is data (trade counts, the chart readouts
+that quote numbers), a state (*auto*, *Open now*), an empty-chart message, or a
+warning before something destructive.
+
+- **Settings explanations moved to tooltips.** Hover *Risk per trade $*,
+  *Fees per contract $*, *Within ± R* or *Re-download everything* to read what
+  each does. The fuller explanations are in this file.
+- `Ctrl Enter` still saves a trade; it is now the tooltip on the Save button.
+- A trade with no notes shows no Notes section, rather than a line saying so.
+- The journal chooser is the two names and their numbers, nothing else.
+
+---
+
 ## Changes, 13 Nov 2026 — one journal at a time
 
 **The Live | Backtest tabs are gone.** The journal is one or the other, chosen on
