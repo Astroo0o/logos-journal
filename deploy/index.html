@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Logos — Trade Journal</title>
 <meta name="description" content="Logos — a private trading journal.">
-<meta name="theme-color" content="#0A0A0B">
+<meta name="theme-color" content="#0A0A0A">
 <!-- The tab icon, inline so the journal stays one portable file. The lambda is
      drawn as a path, not typed as a glyph, so it can't fall back to another
      font. There's no tile behind it, so the stylesheet inside the SVG flips the
@@ -13,36 +13,49 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Cstyle%3Epath%7Bstroke:%230A0A0B%7D@media(prefers-color-scheme:dark)%7Bpath%7Bstroke:%23F4F4F5%7D%7D%3C/style%3E%3Cpath%20d='M4.5,26.5L16,5.5L27.5,26.5'%20fill='none'%20stroke-width='4.6'%20stroke-linecap='round'%20stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet">
 <style>
 :root{
   color-scheme:dark;
   /* ---- surfaces: flat. elevation is for things that float, nothing else ---- */
-  --bg:#0A0A0B; --surface:#141416; --surface-2:#1C1C1F; --surface-3:#26262A;
-  --line:#232326; --line-soft:#1A1A1D; --line-strong:#33333A;
+  /* every grey is a true neutral (r=g=b): no blue, no warmth. a tint in the
+     greys reads as a cast over the whole page next to green and red. */
+  --bg:#0A0A0A; --surface:#141414; --surface-2:#1C1C1C; --surface-3:#272727;
+  --line:#252525; --line-soft:#1B1B1B; --line-strong:#363636;
   /* ---- text: hierarchy lives here, not in size jumps ---- */
-  --text:#F4F4F5; --text-dim:#8B8B91; --text-faint:#5C5C63;
+  --text:#F5F5F5; --text-dim:#8E8E8E; --text-faint:#606060;
   /* ---- the interface accent is the text colour itself. the whole UI is
          greyscale so that the only colour on the screen is money. ---- */
-  --accent:#F4F4F5; --accent-2:#FFFFFF; --accent-dim:#3A3A40; --accent-soft:rgba(244,244,245,.09);
-  --on-accent:#0A0A0B;
+  --accent:#F5F5F5; --accent-2:#FFFFFF; --accent-dim:#3C3C3C; --accent-soft:rgba(245,245,245,.09);
+  --on-accent:#0A0A0A;
   /* ---- warn: needs a decision from you. never chrome, never a result ---- */
   --warn:#E0A63A; --warn-soft:rgba(224,166,58,.10); --warn-line:rgba(224,166,58,.38);
   /* ---- signal: P&L only, never chrome ---- */
   --up:#3DD68C; --up-2:#6EE7AE; --up-soft:rgba(61,214,140,.10); --up-line:rgba(61,214,140,.34);
   --down:#FF6B6B; --down-2:#FF9494; --down-soft:rgba(255,107,107,.10); --down-line:rgba(255,107,107,.34);
   /* ---- aliases from the old palette, so nothing is ever left unstyled ---- */
-  --ink:#0A0A0B; --surface2:#1C1C1F; --bone:#F4F4F5; --bone-dim:#8B8B91; --bone-faint:#5C5C63;
-  --brass:#F4F4F5; --brass-dim:#3A3A40; --alert:#FF6B6B; --go:#3DD68C;
+  --ink:#0A0A0A; --surface2:#1C1C1C; --bone:#F5F5F5; --bone-dim:#8E8E8E; --bone-faint:#606060;
+  --brass:#F5F5F5; --brass-dim:#3C3C3C; --alert:#FF6B6B; --go:#3DD68C;
   --sans:'Inter',ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;
   --mono:'Inter',ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;
+  /* the display voice: names, headings and the headline numbers. everything
+     you scan in bulk (tables, fields, calendar cells) stays in the sans. */
+  --serif:'Newsreader','Iowan Old Style','Charter',Georgia,serif;
+  /* glass: what a tab is made of while the pointer is on it and once it is
+     chosen. a lit gradient, a bright top edge, a soft drop — white only, so it
+     adds depth without adding a colour. */
+  --glass:linear-gradient(180deg,rgba(255,255,255,.115),rgba(255,255,255,.04));
+  --glass-hi:linear-gradient(180deg,rgba(255,255,255,.19),rgba(255,255,255,.07));
+  --glass-edge:inset 0 1px 0 rgba(255,255,255,.24),inset 0 0 0 1px rgba(255,255,255,.07),inset 0 -1px 0 rgba(0,0,0,.25),0 10px 22px -12px rgba(0,0,0,.95);
+  --glass-blur:blur(18px) saturate(170%);
+  --spring:cubic-bezier(.3,1.45,.55,1);
   --r:8px; --r-sm:6px; --r-xs:4px;
   /* shadows exist only for overlays: menus, modals, tooltips, toasts */
   --shadow:0 4px 16px -6px rgba(0,0,0,.6);
   --shadow-lg:0 8px 34px -10px rgba(0,0,0,.75), 0 0 0 1px rgba(255,255,255,.03);
   --bevel:none;
   --ease:cubic-bezier(.32,.72,0,1);
-  --side-w:212px; --top-h:52px; --pad:28px;
+  --side-w:232px; --top-h:60px; --pad:40px;
   /* every form control is this tall, so a row of them shares one baseline
      whatever mix of inputs, selects and button groups it holds */
   --ctl-h:36px;
@@ -54,7 +67,7 @@ body{background:var(--bg);color:var(--text);font-family:var(--sans);font-variant
 a{color:var(--accent);text-decoration:none;border-bottom:1px solid var(--accent-dim);transition:color .12s var(--ease),border-color .12s var(--ease)}
 a:hover{color:var(--accent-2);border-bottom-color:var(--accent)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
-::selection{background:rgba(244,244,245,.22);color:#fff}
+::selection{background:rgba(245,245,245,.22);color:#fff}
 ::-webkit-scrollbar{width:9px;height:9px}
 ::-webkit-scrollbar-track{background:transparent}
 ::-webkit-scrollbar-thumb{background:var(--line);border-radius:6px;border:2px solid var(--bg)}
@@ -74,55 +87,70 @@ a:hover{color:var(--accent-2);border-bottom-color:var(--accent)}
 .app{display:block}
 .side{position:fixed;left:0;top:0;bottom:0;width:var(--side-w);z-index:60;
   display:flex;flex-direction:column;gap:2px;padding:14px 10px 12px;
-  background:var(--bg);border-right:1px solid var(--line-soft);overflow-y:auto}
-.brand{display:flex;align-items:center;gap:9px;font-weight:600;font-size:13.5px;letter-spacing:-.015em;padding:4px 8px 16px}
+  /* a breath of light in the top corner gives the glass something to sit on */
+  background:radial-gradient(130% 46% at 0% 0%,rgba(255,255,255,.05),transparent 72%),var(--bg);
+  border-right:1px solid var(--line);overflow-y:auto}
+.brand{display:flex;align-items:baseline;gap:9px;font-family:var(--serif);font-weight:600;font-size:22px;letter-spacing:-.01em;line-height:1;padding:6px 10px 24px}
 /* no tile, to match the tab icon — and because on a greyscale page a solid
    white square would be the brightest thing on screen, which the logo has not
    earned. the glyph is the same path the favicon draws. */
-.brand .mark{display:grid;place-items:center;width:19px;height:19px;flex:none;
+.brand .mark{display:grid;place-items:center;width:17px;height:17px;flex:none;align-self:center;
   background:none;color:var(--text);line-height:1}
 .brand .mark svg{display:block;width:100%;height:100%}
-.brand span{color:var(--text-faint);font-weight:400}
-nav{display:flex;flex-direction:column;gap:1px}
+.brand span{color:var(--text-faint);font-weight:500;font-size:.72em;letter-spacing:0}
+nav{display:flex;flex-direction:column;gap:3px}
 nav button{appearance:none;background:none;border:none;color:var(--text-dim);font-family:var(--sans);
-  font-size:13px;font-weight:500;letter-spacing:-.008em;text-align:left;
-  padding:7px 9px;cursor:pointer;white-space:nowrap;border-radius:var(--r-sm);
-  display:flex;align-items:center;gap:9px;transition:color .12s var(--ease),background .12s var(--ease)}
-nav button:hover{color:var(--text);background:var(--surface-2)}
-nav button[aria-selected="true"]{color:var(--text);background:var(--surface-2);font-weight:600}
+  font-size:13.5px;font-weight:500;letter-spacing:-.008em;text-align:left;
+  padding:9px 11px;cursor:pointer;white-space:nowrap;
+  display:flex;align-items:center;gap:9px}
+/* Every tab — sidebar, settings, Live | Backtest — is the same piece of glass.
+   Hover lights it, the chosen one stays lit, and a press sinks it a hair and
+   lets it spring back. The sheen is a ::before so it can fade on its own. */
+nav button,.setbtn,.modetabs button{position:relative;isolation:isolate;border-radius:11px;
+  transition:color .16s var(--ease),background .2s var(--ease),box-shadow .2s var(--ease),transform .32s var(--spring)}
+nav button::before,.setbtn::before,.modetabs button::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;
+  pointer-events:none;opacity:0;transition:opacity .2s var(--ease);
+  background:radial-gradient(120% 90% at 50% -35%,rgba(255,255,255,.2),transparent 62%)}
+nav button:hover,.setbtn:hover,.modetabs button:hover,
+nav button[aria-selected="true"],.modetabs button[aria-selected="true"]{color:var(--text);background:var(--glass);
+  box-shadow:var(--glass-edge);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur)}
+nav button:hover::before,.setbtn:hover::before,.modetabs button:hover::before,
+nav button[aria-selected="true"]::before,.modetabs button[aria-selected="true"]::before{opacity:1}
+nav button:active,.setbtn:active,.modetabs button:active{transform:scale(.955);background:var(--glass-hi);transition-duration:.08s}
+nav button[aria-selected="true"]{font-weight:600}
 nav button kbd{font-family:var(--mono);font-size:10px;color:var(--text-faint);margin-left:auto;
   font-weight:400;border:none;background:none;padding:0}
 .sidefoot{margin-top:auto;padding-top:14px;display:flex;flex-direction:column;gap:9px}
 /* settings is a destination like the tabs above it, so it is drawn as one —
    not as a bordered box, which made it the heaviest thing in the sidebar */
 .setbtn{appearance:none;background:none;border:none;color:var(--text-dim);font-family:var(--sans);
-  font-size:13px;font-weight:500;letter-spacing:-.008em;text-align:left;padding:7px 9px;cursor:pointer;
-  white-space:nowrap;border-radius:var(--r-sm);display:flex;align-items:center;gap:9px;
-  transition:color .12s var(--ease),background .12s var(--ease)}
-.setbtn:hover{color:var(--text);background:var(--surface-2)}
+  font-size:13.5px;font-weight:500;letter-spacing:-.008em;text-align:left;padding:9px 11px;cursor:pointer;
+  white-space:nowrap;display:flex;align-items:center;gap:9px}
 .setbtn svg{display:block;flex:none}
 .setbtn kbd{font-family:var(--mono);font-size:10px;color:var(--text-faint);margin-left:auto;font-weight:400;border:none;background:none;padding:0}
-.clocks{display:flex;flex-direction:column;gap:1px;padding:0 9px}
+.clocks{display:flex;flex-direction:column;gap:1px;padding:0 11px}
 .clock{display:flex;align-items:baseline;gap:8px}
 .clock .zone{font-size:10px;color:var(--text-faint);font-weight:600;letter-spacing:.07em;width:26px}
 .clock .t{font-family:var(--mono);font-size:12px;font-weight:400;letter-spacing:-.02em;color:var(--text-dim)}
 
 .content{margin-left:var(--side-w);min-width:0}
 .topbar{position:sticky;top:0;z-index:50;height:var(--top-h);display:flex;align-items:center;gap:14px;
-  padding:0 var(--pad);background:var(--bg);border-bottom:1px solid var(--line-soft)}
-.viewtitle{font-size:13.5px;font-weight:600;margin:0;letter-spacing:-.012em}
+  /* the bar is glass too: the page scrolls under it and shows through, blurred */
+  padding:0 var(--pad);background:rgba(10,10,10,.7);border-bottom:1px solid var(--line);
+  -webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%)}
+.viewtitle{font-family:var(--serif);font-size:23px;font-weight:600;margin:0;letter-spacing:-.012em;line-height:1}
 /* Live | Backtest, next to the title of every section that has both. Drawn
    like the sidebar items so it reads as navigation, not as a filter. */
-.modetabs{display:flex;gap:2px;margin-left:6px}
+.modetabs{display:flex;gap:2px;margin-left:10px;padding:3px;border-radius:999px;
+  background:rgba(255,255,255,.035);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
 .modetabs[hidden]{display:none}
 .modetabs button{appearance:none;background:none;border:none;color:var(--text-dim);font-family:var(--sans);
-  font-size:13px;font-weight:500;letter-spacing:-.008em;padding:6px 11px;cursor:pointer;white-space:nowrap;
-  border-radius:var(--r-sm);transition:color .12s var(--ease),background .12s var(--ease)}
-.modetabs button:hover{color:var(--text);background:var(--surface-2)}
-.modetabs button[aria-selected="true"]{color:var(--text);background:var(--surface-2);font-weight:600}
+  font-size:13px;font-weight:500;letter-spacing:-.008em;padding:5px 14px;cursor:pointer;white-space:nowrap;
+  border-radius:999px}
+.modetabs button[aria-selected="true"]{font-weight:600}
 .modetabs button[data-mode="backtest"][aria-selected="true"]{color:var(--warn)}
 .status{margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-main{padding:24px var(--pad) 110px}
+main{padding:34px var(--pad) 110px}
 #banners{padding:0 var(--pad)}
 #banners:not(:empty){padding-top:12px}
 @media(max-width:900px){
@@ -131,7 +159,7 @@ main{padding:24px var(--pad) 110px}
     padding:8px var(--pad);border-right:none;border-bottom:1px solid var(--line-soft);
     overflow-x:auto;scrollbar-width:none}
   .side::-webkit-scrollbar{display:none}
-  .brand{padding:0;flex:none}
+  .brand{padding:0;flex:none;align-items:center}
   nav{flex-direction:row;gap:2px}
   nav button kbd{display:none}
   /* pinned to the right edge of the strip, so the gear is never scrolled out
@@ -139,7 +167,9 @@ main{padding:24px var(--pad) 110px}
   .sidefoot{margin-top:0;padding-top:0;margin-left:auto;flex-direction:row;align-items:center;
     position:sticky;right:calc(var(--pad) * -1);margin-right:calc(var(--pad) * -1);padding:0 calc(var(--pad) - 7px) 0 8px;background:var(--bg)}
   .setbtn .lb,.setbtn kbd{display:none}
-  .setbtn{padding:7px}
+  .setbtn{padding:8px}
+  nav button{padding:7px 11px}
+  .side{background:var(--bg)}
   /* the selected tab in the strip above already names the view */
   .viewtitle{display:none}
   .modetabs{margin-left:0}
@@ -154,9 +184,11 @@ main{padding:24px var(--pad) 110px}
 @media(max-width:620px){
   .clocks{display:none}
   .brand{font-size:0;gap:0}
+  nav button{padding:7px 10px}
   .side{gap:6px}
   .status{gap:5px}
-  .chip{padding:3px 8px}
+  .status .chip{padding:3px 9px}
+  .modetabs button{padding:4px 11px}
   .chip[data-short] > span:last-child{display:none}
   .chip[data-short]::after{content:attr(data-short)}
   /* saved is the normal state, so on a phone it is just its green dot */
@@ -164,8 +196,8 @@ main{padding:24px var(--pad) 110px}
 }
 
 /* ======================= chips ======================= */
-.chip{display:inline-flex;align-items:center;gap:7px;font-size:11.5px;font-weight:500;padding:4px 9px;
-  border:1px solid var(--line-soft);border-radius:var(--r-sm);background:none;color:var(--text-dim);
+.chip{display:inline-flex;align-items:center;gap:7px;font-size:11.5px;font-weight:500;padding:4px 11px;
+  border:1px solid var(--line);border-radius:999px;background:none;color:var(--text-dim);
   font-family:var(--sans);white-space:nowrap;transition:color .12s var(--ease),border-color .12s var(--ease),background .12s var(--ease)}
 .chip .dot{width:5px;height:5px;border-radius:50%;background:var(--text-faint);flex:none}
 button.chip{cursor:pointer;appearance:none}
@@ -196,10 +228,11 @@ h4{font-size:10.5px;font-weight:600;margin:0 0 9px;color:var(--text-faint);text-
 .btn{appearance:none;background:var(--surface-2);color:var(--text-dim);border:1px solid var(--line-soft);
   border-radius:var(--r-sm);padding:6px 12px;font-family:var(--sans);font-size:12.5px;font-weight:500;
   letter-spacing:-.006em;cursor:pointer;white-space:nowrap;box-shadow:none;
-  transition:color .12s var(--ease),background .12s var(--ease),border-color .12s var(--ease)}
+  transition:color .12s var(--ease),background .12s var(--ease),border-color .12s var(--ease),transform .28s var(--spring)}
 .btn:hover{color:var(--text);border-color:var(--line);background:var(--surface-3)}
-.btn:active{transform:none;background:var(--surface-2)}
-.btn.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:600;box-shadow:none}
+.btn:active{transform:scale(.975);background:var(--surface-2)}
+.btn.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:600;padding-left:18px;padding-right:18px;
+  box-shadow:inset 0 1px 0 #fff,0 8px 20px -12px rgba(255,255,255,.35)}
 .btn.primary:hover{background:var(--accent-2);border-color:var(--accent-2)}
 .btn.danger{border-color:rgba(255,107,107,.34);color:var(--down);background:none}
 .btn.danger:hover{background:var(--down);color:#160707;border-color:var(--down)}
@@ -227,19 +260,21 @@ textarea{min-height:104px;resize:vertical;font-size:13.5px;line-height:1.7;paddi
 input:hover,select:hover,textarea:hover{border-color:var(--line)}
 input:focus,select:focus,textarea:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px var(--accent-soft);background:var(--surface)}
 input.flag{border-color:var(--down);box-shadow:0 0 0 3px var(--down-soft)}
-input::placeholder,textarea::placeholder{color:#39404A}
+input::placeholder,textarea::placeholder{color:#444444}
 .seg{display:inline-flex;border:1px solid var(--line-soft);border-radius:var(--r-sm);overflow:hidden;
   background:var(--surface);padding:2px;gap:2px}
 .seg button{appearance:none;background:none;border:none;border-radius:var(--r-xs);color:var(--text-dim);
   font-family:var(--sans);font-size:12.5px;font-weight:500;padding:5px 12px;cursor:pointer;
-  transition:color .12s var(--ease),background .12s var(--ease)}
+  transition:color .12s var(--ease),background .16s var(--ease),box-shadow .16s var(--ease),transform .28s var(--spring)}
+.seg button:active{transform:scale(.96)}
 .seg button:hover{color:var(--text);background:var(--surface-2)}
 /* a chosen filter is neutral — the accent is spent on the primary action and
    the active view, and spending it here too would flatten the hierarchy */
-.seg button[aria-pressed="true"]{background:var(--surface-3);color:var(--text);font-weight:600;box-shadow:none}
+.seg button[aria-pressed="true"]{background:var(--glass);color:var(--text);font-weight:600;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.2),inset 0 0 0 1px rgba(255,255,255,.07)}
 /* direction is the exception: long and short are meaning, not chrome */
-.seg button[data-v="long"][aria-pressed="true"]{background:var(--up);color:#04170E}
-.seg button[data-v="short"][aria-pressed="true"]{background:var(--down);color:#1B0606}
+.seg button[data-v="long"][aria-pressed="true"]{background:var(--up);color:#04170E;box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+.seg button[data-v="short"][aria-pressed="true"]{background:var(--down);color:#1B0606;box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
 .seg button:focus-visible{outline-offset:-2px}
 kbd{font-family:var(--mono);font-size:10.5px;padding:1px 5px;border:1px solid var(--line-soft);
   border-radius:var(--r-xs);color:var(--text-dim);background:var(--surface)}
@@ -303,7 +338,7 @@ kbd{font-family:var(--mono);font-size:10.5px;padding:1px 5px;border:1px solid va
 .seg.segwrap button{padding:5px 10px}
 /* your own setups: buttons, a × on each in edit mode, and a box to add one */
 .setuprow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.seg .chip{display:inline-flex;align-items:center}
+.seg .chip{display:inline-flex;align-items:center;padding:0;border:none;border-radius:var(--r-xs)}
 .seg .chip .sx{padding:5px 7px 5px 3px;color:var(--text-faint);font-size:13px}
 .seg .chip .sx:hover{color:var(--down);background:none}
 .seg button.retired{font-style:italic;color:var(--text-faint)}
@@ -313,11 +348,11 @@ kbd{font-family:var(--mono);font-size:10.5px;padding:1px 5px;border:1px solid va
 .pill.mind{color:var(--text-dim)}
 .pill.mind.planned{color:var(--up)}
 .pill.mind.fomo,.pill.mind.revenge,.pill.mind.impulsive{color:var(--warn)}
-.thumbs .t .x{position:absolute;top:5px;right:5px;background:rgba(10,12,16,.85);border:1px solid var(--line);
+.thumbs .t .x{position:absolute;top:5px;right:5px;background:rgba(10,10,10,.85);border:1px solid var(--line);
   color:var(--text-dim);border-radius:var(--r-xs);cursor:pointer;font-size:12px;padding:0 6px;line-height:18px;
   transition:color .12s var(--ease),border-color .12s var(--ease),background .12s var(--ease)}
 .thumbs .t .x:hover{color:var(--down);border-color:var(--down-line);background:var(--down-soft)}
-.thumbs .t .cap{position:absolute;left:5px;bottom:5px;background:rgba(10,12,16,.85);font-family:var(--mono);
+.thumbs .t .cap{position:absolute;left:5px;bottom:5px;background:rgba(10,10,10,.85);font-family:var(--mono);
   font-size:10px;color:var(--text-faint);padding:1px 5px;border-radius:var(--r-xs)}
 .fgrid{display:flex;flex-wrap:wrap;gap:14px 16px;align-items:flex-end}
 .fgrid + .fgrid{margin-top:16px}
@@ -383,8 +418,9 @@ td .dtl{color:var(--text-faint);font-size:11px;font-family:var(--mono);margin-le
 
 /* column picker — a floating menu, so it is allowed a shadow */
 .colpick{position:relative}
-.colmenu{position:absolute;right:0;top:calc(100% + 6px);z-index:40;background:var(--surface-2);
-  border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow-lg);padding:10px 12px;min-width:206px}
+.colmenu{position:absolute;right:0;top:calc(100% + 6px);z-index:40;background:rgba(32,32,32,.78);
+  -webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);
+  border:1px solid rgba(255,255,255,.09);border-radius:12px;box-shadow:var(--shadow-lg);padding:10px 12px;min-width:206px}
 .colmenu .cmhead{display:flex;align-items:center;gap:10px;font-size:10.5px;font-weight:600;color:var(--text-faint);
   text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px}
 .colmenu .cmlist{display:grid;gap:1px;max-height:330px;overflow:auto}
@@ -521,20 +557,22 @@ svg .hl{opacity:.8}
 
 /* ======================= modal, toast, lightbox ======================= */
 /* these genuinely float, so these are the only elevated surfaces left */
-.modal{position:fixed;inset:0;background:rgba(5,6,9,.66);z-index:250;display:grid;place-items:center;
-  padding:20px;animation:fade .14s var(--ease)}
+.modal{position:fixed;inset:0;background:rgba(6,6,6,.55);z-index:250;display:grid;place-items:center;
+  padding:20px;animation:fade .14s var(--ease);-webkit-backdrop-filter:blur(14px) saturate(140%);backdrop-filter:blur(14px) saturate(140%)}
 @keyframes fade{from{opacity:0}}
-.modal .box{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px 22px;
-  max-width:660px;width:100%;max-height:90vh;overflow:auto;box-shadow:var(--shadow-lg);animation:rise .18s var(--ease)}
+.modal .box{background:linear-gradient(180deg,rgba(34,34,34,.9),rgba(20,20,20,.92));border:none;border-radius:14px;padding:26px 28px;
+  max-width:660px;width:100%;max-height:90vh;overflow:auto;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 0 0 1px rgba(255,255,255,.07),0 30px 80px -20px rgba(0,0,0,.9);animation:rise .18s var(--ease)}
 @keyframes rise{from{opacity:0;transform:translateY(6px)}}
 .modal h3{margin-bottom:10px}
 .cmp{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}
 .cmp > div{border:1px solid var(--line-soft);border-radius:var(--r-sm);padding:11px 13px;font-size:12.5px;background:var(--bg)}
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:260;background:var(--surface-3);
-  border:1px solid var(--line);border-left:2px solid var(--accent);border-radius:var(--r-sm);padding:10px 15px;
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:260;background:rgba(44,44,44,.72);
+  -webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);
+  border:1px solid rgba(255,255,255,.09);border-left:2px solid var(--accent);border-radius:10px;padding:10px 16px;
   font-size:12.5px;max-width:92vw;box-shadow:var(--shadow-lg);animation:rise .18s var(--ease)}
 .toast.bad{border-left-color:var(--down);color:var(--down-2)}
-.lightbox{position:fixed;inset:0;background:rgba(5,6,9,.93);z-index:280;display:grid;place-items:center;
+.lightbox{position:fixed;inset:0;background:rgba(6,6,6,.93);z-index:280;display:grid;place-items:center;
   padding:28px;cursor:zoom-out;animation:fade .14s var(--ease)}
 .lightbox img{max-width:100%;max-height:100%;border:1px solid var(--line);border-radius:var(--r-sm)}
 
@@ -565,6 +603,8 @@ svg .hl{opacity:.8}
 .dmr{font-family:var(--mono);font-size:11.5px;color:var(--text-faint)}
 .dmfoot{margin-top:16px}
 @media(max-width:620px){
+  .modal{padding:10px}
+  .modal .box{padding:20px 18px}
   .dmshot{display:none}
   .dmrow{gap:10px;padding:9px 4px}
   .dmpnl{font-size:13.5px}
@@ -641,6 +681,39 @@ td .tags{flex-wrap:nowrap}
 }
 .dots::after{content:"";animation:dots 1.4s steps(4,end) infinite}
 @keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+/* ======================= the ledger layer ======================= */
+/* Two voices. The serif speaks for names and for the few numbers that sum the
+   journal up; the sans carries everything read in bulk. Calendar cells are
+   bulk — thirty-five figures at a glance — so they are deliberately sans. */
+h2,h3,.calhead .month,.stat .sv,.tile .v,.mpl span:not(.tiny),.results .v,.dmsum b{
+  font-family:var(--serif);font-variant-numeric:lining-nums tabular-nums;letter-spacing:-.012em}
+h2{font-size:30px;font-weight:500;margin-bottom:6px}
+h3,.daymodal .dmtitle h3,.sethead h3{font-size:20px;font-weight:600;letter-spacing:-.01em}
+.calhead .month{font-size:22px;min-width:190px}
+.stat .sv{font-size:36px;font-weight:500;line-height:1.12;margin-top:8px}
+.tile .v{font-size:29px;font-weight:500;line-height:1.15;margin-top:6px}
+.mpl span:not(.tiny){font-size:36px}
+.results .v{font-size:22px;line-height:1.2}
+.dmsum b{font-size:21px}
+.cell .p{font-family:var(--sans);font-weight:600;letter-spacing:-.03em}
+/* labels: one size, set wide, the way column heads are in a ledger */
+h4,.stat .sl,.tile .l,.f > label,.f > .lbl,.results .k,th,.chartp .q,.cal .dow,.cell.week .wk,.vwkv .k,.colmenu .cmhead,.askmsg .who{
+  font-size:10px;font-weight:600;letter-spacing:.13em}
+.f > label .opt,.f > .lbl .linkbtn,.chartp .q .n{letter-spacing:0}
+/* a double rule closes a block of totals */
+.statstrip{border-bottom:3px double var(--line-strong);padding:6px 0 28px;margin-bottom:10px}
+.tiles{border-bottom:3px double var(--line-strong)}
+.stat{padding:0 32px}
+.panel{margin:36px 0}
+.entryhead{border-bottom-color:var(--line);margin-bottom:22px;padding-bottom:14px}
+.tablewrap{border-top-color:var(--line-strong)}
+th{border-bottom-color:var(--line-strong);height:34px}
+th,td{height:37px}
+.listhead{margin-top:44px}
+.chartp .q{border-bottom-color:var(--line)}
+input.num,input.txt,input.dt,select,textarea,.seg,.filters input[type=date]{border-color:var(--line)}
+@media(max-width:760px){.stat{padding:12px 18px}.stat .sv{font-size:30px}.statstrip{padding-bottom:16px}}
+@media(max-width:560px){.tile .v{font-size:24px}.mpl span:not(.tiny){font-size:30px}h2{font-size:26px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>

@@ -263,6 +263,29 @@ what is set without printing the values.
 
 ---
 
+## Changes, 13 Nov 2026 — the ledger look
+
+Visual only, all in the `<style>` block. No data, sync or function names changed,
+no migration, and `deploy/_headers` is untouched (the new font is from Google
+Fonts, which the policy already allows).
+
+- **Two typefaces.** Newsreader (`--serif`) for the wordmark, page titles, section
+  headings and the headline numbers; Inter for everything read in bulk — tables,
+  fields, labels and **calendar cells**. The rules live in *the ledger layer* at
+  the bottom of the stylesheet.
+- **Neutral greys.** Every grey in `:root` is a true neutral (r = g = b), so the
+  page has no blue or warm cast. Green and red are still only P&L; amber is still
+  only "needs a decision".
+- **Glass tabs.** Sidebar tabs, Settings and Live | Backtest light up as glass on
+  hover, stay lit when chosen, and sink slightly when pressed (`--glass`,
+  `--glass-edge`, `--spring`). The top bar, pop-ups, the column menu and toasts
+  are glass too, so the page shows through blurred. `prefers-reduced-motion`
+  still switches the movement off.
+- **Ledger rules.** A double line closes each block of totals (the stat strip and
+  the Analytics tiles). Labels are one size, set wide.
+
+---
+
 ## Changes, 12 Nov 2026 — design pass
 
 Visual only. No data, sync or function names changed, and no migration.
