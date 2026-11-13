@@ -103,20 +103,20 @@ nav button{appearance:none;background:none;border:none;color:var(--text-dim);fon
   font-size:13.5px;font-weight:500;letter-spacing:-.008em;text-align:left;
   padding:9px 11px;cursor:pointer;white-space:nowrap;
   display:flex;align-items:center;gap:9px}
-/* Every tab — sidebar, settings, Live | Backtest — is the same piece of glass.
+/* Every tab — sidebar, settings, the journal switch — is the same piece of glass.
    Hover lights it, the chosen one stays lit, and a press sinks it a hair and
    lets it spring back. The sheen is a ::before so it can fade on its own. */
-nav button,.setbtn,.modetabs button{position:relative;isolation:isolate;border-radius:11px;
+nav button,.setbtn,.modebtn{position:relative;isolation:isolate;border-radius:11px;
   transition:color .16s var(--ease),background .2s var(--ease),box-shadow .2s var(--ease),transform .32s var(--spring)}
-nav button::before,.setbtn::before,.modetabs button::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;
+nav button::before,.setbtn::before,.modebtn::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;
   pointer-events:none;opacity:0;transition:opacity .2s var(--ease);
   background:radial-gradient(120% 90% at 50% -35%,rgba(255,255,255,.2),transparent 62%)}
-nav button:hover,.setbtn:hover,.modetabs button:hover,
-nav button[aria-selected="true"],.modetabs button[aria-selected="true"]{color:var(--text);background:var(--glass);
+nav button:hover,.setbtn:hover,.modebtn:hover,
+nav button[aria-selected="true"]{color:var(--text);background:var(--glass);
   box-shadow:var(--glass-edge);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur)}
-nav button:hover::before,.setbtn:hover::before,.modetabs button:hover::before,
-nav button[aria-selected="true"]::before,.modetabs button[aria-selected="true"]::before{opacity:1}
-nav button:active,.setbtn:active,.modetabs button:active{transform:scale(.955);background:var(--glass-hi);transition-duration:.08s}
+nav button:hover::before,.setbtn:hover::before,.modebtn:hover::before,
+nav button[aria-selected="true"]::before{opacity:1}
+nav button:active,.setbtn:active,.modebtn:active{transform:scale(.955);background:var(--glass-hi);transition-duration:.08s}
 nav button[aria-selected="true"]{font-weight:600}
 nav button kbd{font-family:var(--mono);font-size:10px;color:var(--text-faint);margin-left:auto;
   font-weight:400;border:none;background:none;padding:0}
@@ -139,16 +139,19 @@ nav button kbd{font-family:var(--mono);font-size:10px;color:var(--text-faint);ma
   padding:0 var(--pad);background:rgba(10,10,10,.7);border-bottom:1px solid var(--line);
   -webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%)}
 .viewtitle{font-family:var(--serif);font-size:23px;font-weight:600;margin:0;letter-spacing:-.012em;line-height:1}
-/* Live | Backtest, next to the title of every section that has both. Drawn
-   like the sidebar items so it reads as navigation, not as a filter. */
-.modetabs{display:flex;gap:2px;margin-left:10px;padding:3px;border-radius:999px;
-  background:rgba(255,255,255,.035);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
-.modetabs[hidden]{display:none}
-.modetabs button{appearance:none;background:none;border:none;color:var(--text-dim);font-family:var(--sans);
-  font-size:13px;font-weight:500;letter-spacing:-.008em;padding:5px 14px;cursor:pointer;white-space:nowrap;
-  border-radius:999px}
-.modetabs button[aria-selected="true"]{font-weight:600}
-.modetabs button[data-mode="backtest"][aria-selected="true"]{color:var(--warn)}
+/* Which journal you are in. Live and Backtest used to be a pair of tabs here;
+   now the journal is one or the other, picked on its own screen (.chooser),
+   and this only says which and takes you back there. Backtest is amber for
+   the same reason it always was: it is the one you must not mistake for live. */
+.modebtn{appearance:none;border:none;color:var(--text);font-family:var(--sans);font-size:13px;font-weight:600;
+  letter-spacing:-.008em;padding:6px 12px 6px 13px;margin-left:10px;cursor:pointer;white-space:nowrap;
+  display:inline-flex;align-items:center;gap:8px;border-radius:999px;
+  background:rgba(255,255,255,.035);box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
+.modebtn .dot{width:6px;height:6px;border-radius:50%;background:var(--text);flex:none}
+.modebtn svg{display:block;color:var(--text-faint);flex:none;transition:color .16s var(--ease)}
+.modebtn:hover svg{color:var(--text)}
+.modebtn[data-mode="backtest"]{color:var(--warn)}
+.modebtn[data-mode="backtest"] .dot{background:var(--warn)}
 .status{margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 main{padding:34px var(--pad) 110px}
 #banners{padding:0 var(--pad)}
@@ -172,7 +175,7 @@ main{padding:34px var(--pad) 110px}
   .side{background:var(--bg)}
   /* the selected tab in the strip above already names the view */
   .viewtitle{display:none}
-  .modetabs{margin-left:0}
+  .modebtn{margin-left:0}
   .clocks{flex-direction:row;gap:12px;padding:0}
   .clock .zone{width:auto}
   .content{margin-left:0}
@@ -188,7 +191,6 @@ main{padding:34px var(--pad) 110px}
   .side{gap:6px}
   .status{gap:5px}
   .status .chip{padding:3px 9px}
-  .modetabs button{padding:4px 11px}
   .chip[data-short] > span:last-child{display:none}
   .chip[data-short]::after{content:attr(data-short)}
   /* saved is the normal state, so on a phone it is just its green dot */
@@ -621,6 +623,9 @@ svg .hl{opacity:.8}
 .setpanel .panel:first-child{margin-top:0;border-top:none;padding-top:0}
 .setpanel .grid2{border-top:1px solid var(--line-soft);padding-top:20px;margin-top:20px}
 .setpanel .grid2 > .panel{margin:0;border-top:none;padding-top:0}
+.setpanel .fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,200px));align-items:end}
+.setpanel .fgrid input,.setpanel .fgrid select{width:100%}
+.setpanel .fgrid + p{margin-top:16px}
 /* ======================================================================= ai */
 /* Tags are labels, not results, so they get no colour — the only colour on
    the screen is still money. followed-plan is the one exception: it is the
@@ -681,6 +686,57 @@ td .tags{flex-wrap:nowrap}
 }
 .dots::after{content:"";animation:dots 1.4s steps(4,end) infinite}
 @keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+/* ======================= choosing a journal ======================= */
+/* Its own screen, not a control: you open Live or you open Backtest, and the
+   whole journal is that one until you come back here. Two panes of glass. */
+.chooser{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:32px 20px;overflow:auto;
+  background:radial-gradient(80% 55% at 50% 0%,rgba(255,255,255,.075),transparent 70%),rgba(8,8,8,.88);
+  -webkit-backdrop-filter:blur(30px) saturate(150%);backdrop-filter:blur(30px) saturate(150%);animation:fade .2s var(--ease)}
+.chin{width:100%;max-width:780px;display:flex;flex-direction:column;align-items:center;text-align:center}
+.chbrand{display:flex;align-items:center;gap:10px;font-family:var(--serif);font-size:22px;font-weight:600;color:var(--text-dim)}
+.chbrand svg{width:17px;height:17px;display:block}
+.chq{font-family:var(--serif);font-size:clamp(28px,4.4vw,42px);font-weight:500;letter-spacing:-.018em;line-height:1.12;margin:22px 0 10px}
+.chsub{color:var(--text-dim);font-size:13.5px;margin:0 0 36px}
+.chcards{display:grid;grid-template-columns:1fr 1fr;gap:18px;width:100%}
+.chcard{appearance:none;border:none;text-align:left;font-family:var(--sans);color:var(--text);cursor:pointer;
+  position:relative;isolation:isolate;display:flex;flex-direction:column;min-height:268px;padding:28px 28px 24px;border-radius:22px;
+  background:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.022));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 0 0 1px rgba(255,255,255,.07),0 30px 60px -34px #000;
+  animation:rise .34s var(--ease) backwards;
+  transition:transform .42s var(--spring),background .25s var(--ease),box-shadow .25s var(--ease)}
+.chcard + .chcard{animation-delay:.06s}
+.chcard::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;opacity:0;
+  transition:opacity .25s var(--ease);background:radial-gradient(110% 70% at 50% -25%,rgba(255,255,255,.17),transparent 62%)}
+.chcard:hover,.chcard:focus-visible{transform:translateY(-4px);background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.04));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 0 0 1px rgba(255,255,255,.11),0 40px 70px -34px #000}
+.chcard:hover::before,.chcard:focus-visible::before{opacity:1}
+.chcard:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:22px}
+.chcard:active{transform:scale(.975);transition-duration:.09s}
+.chcard .k{font-size:10px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:var(--text-faint);
+  display:flex;align-items:center;gap:8px}
+.chcard .k .dot{width:6px;height:6px;border-radius:50%;background:var(--text)}
+.chcard[data-mode="backtest"] .k .dot{background:var(--warn)}
+.chcard .k .cur{margin-left:auto;letter-spacing:.08em;color:var(--text-dim)}
+.chcard .t{font-family:var(--serif);font-size:44px;font-weight:500;letter-spacing:-.02em;line-height:1.05;margin-top:14px}
+.chcard .d{color:var(--text-dim);font-size:13px;line-height:1.5;margin-top:8px;max-width:32ch}
+.chcard .n{font-family:var(--serif);font-variant-numeric:lining-nums tabular-nums;font-size:27px;font-weight:500;
+  letter-spacing:-.012em;line-height:1.15;margin-top:auto;padding-top:30px}
+.chcard .m{font-size:12px;color:var(--text-faint);margin-top:3px}
+.chcard .arr{position:absolute;right:24px;bottom:24px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+  color:var(--text-dim);background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);
+  transition:transform .42s var(--spring),color .2s var(--ease),background .2s var(--ease)}
+.chcard:hover .arr,.chcard:focus-visible .arr{transform:translateX(3px);color:var(--on-accent);background:var(--accent)}
+.chfoot{margin:26px 0 0;font-size:12px;color:var(--text-faint)}
+@media(max-width:620px){
+  .chooser{place-items:start center;padding:28px 16px}
+  .chsub{margin-bottom:24px}
+  .chcards{grid-template-columns:1fr;gap:12px}
+  .chcard{min-height:0;padding:22px 22px 20px;border-radius:18px}
+  .chcard .t{font-size:34px;margin-top:10px}
+  .chcard .n{padding-top:20px;font-size:23px}
+  .chfoot kbd,.chfoot .kb{display:none}
+}
+
 /* ======================= the ledger layer ======================= */
 /* Two voices. The serif speaks for names and for the few numbers that sum the
    journal up; the sans carries everything read in bulk. Calendar cells are
@@ -741,10 +797,7 @@ input.num,input.txt,input.dt,select,textarea,.seg,.filters input[type=date]{bord
 <div class="content">
   <header class="topbar">
     <h1 class="viewtitle" id="viewTitle">Trades</h1>
-    <div class="modetabs" id="modeTabs" role="tablist" aria-label="Live or backtest">
-      <button role="tab" aria-selected="true" data-mode="live" title="Your live trading">Live</button>
-      <button role="tab" aria-selected="false" data-mode="backtest" title="Trades taken in replay mode — Alt B switches">Backtest</button>
-    </div>
+    <button class="modebtn" id="modeBtn" data-mode="live" title="Switch journal — Alt B"><span class="dot" aria-hidden="true"></span><span id="modeName">Live</span><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4 3 8l4 4"/><path d="M3 8h14"/><path d="m17 12 4 4-4 4"/><path d="M21 16H7"/></svg></button>
     <div class="status">
       <span class="chip" id="saveChip" data-s="ok" data-short=""><span class="dot"></span><span>Ready</span></span>
       <button class="chip" id="syncChip" hidden><span class="dot"></span><span>—</span></button>
@@ -2772,23 +2825,67 @@ $$("#tabs button").forEach(function(b){ var k=$("kbd",b), i=VIEWS.indexOf(b.data
 $("#settingsBtn").title="Settings — Alt "+(VIEWS.length+1);
 $("#settingsBtn kbd").textContent="Alt "+(VIEWS.length+1);
 var TITLES={};
-/* Live | Backtest at the top of Trades, Calendar and Analytics. One switch for
-   all three, so opening the calendar after logging a backtest shows the
-   backtest calendar. It starts on Live every time the page loads, so a new
-   day never opens on the wrong journal. Switching swaps the entry form too:
-   each side keeps its own half-typed trade. */
+/* The journal is Live or it is Backtest, never a bit of both. Which one is
+   picked on its own screen (openChooser) and every section then shows only
+   that journal; the pill in the top bar says which and leads back. Switching
+   swaps the entry form too: each side keeps its own half-typed trade.
+   The choice lasts for this browser tab (sessionStorage), so a reload keeps
+   you where you were but a new day, in a new tab, asks again — it must never
+   quietly open on the wrong journal. */
+var MODE_KEY="logos-mode", modeChosen=false;
 function setMode(m, quiet){
   if(m!=="live" && m!=="backtest") return;
   if(m!==formMode){ forms[formMode]=form; form=forms[m]||null; forms[m]=null; formMode=m; }
-  mode=m;
-  $$("#modeTabs button").forEach(function(b){ b.setAttribute("aria-selected", b.dataset.mode===m?"true":"false"); });
+  mode=m; modeChosen=true;
+  try{ sessionStorage.setItem(MODE_KEY, m); }catch(e){}
+  var b=$("#modeBtn"); b.setAttribute("data-mode", m); $("#modeName").textContent= m==="backtest"? "Backtest" : "Live";
+  b.setAttribute("aria-label", (m==="backtest"? "Backtest" : "Live")+" journal. Switch journal");
   document.body.classList.toggle("btmode", m==="backtest");
   if(!quiet) renderCurrent();
 }
+function chooserCardsHTML(){
+  function card(m, kicker, title, desc){
+    var list=(m==="backtest"? btTrades() : liveTrades()).map(function(t){ return calc(t); }).filter(function(c){ return isNum(c.pnl); });
+    var net=0, w=0, l=0; list.forEach(function(c){ net+=c.pnl; if(c.outcome==="win") w++; if(c.outcome==="loss") l++; });
+    var wr=(w+l)? Math.round(w/(w+l)*100)+"% win rate" : "";
+    return '<button type="button" class="chcard" data-mode="'+m+'">'+
+      '<span class="k"><span class="dot" aria-hidden="true"></span>'+kicker+(modeChosen && mode===m? '<span class="cur">Open now</span>' : '')+'</span>'+
+      '<span class="t">'+title+'</span><span class="d">'+desc+'</span>'+
+      (list.length? '<span class="n '+(net>0.004?"go":net<-0.004?"bad":"")+'">'+fmtUSD(net,true)+'</span><span class="m">'+list.length+' trade'+(list.length===1?"":"s")+(wr? " · "+wr : "")+'</span>'
+                  : '<span class="n faint">—</span><span class="m">Nothing logged yet</span>')+
+      '<span class="arr" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></span></button>';
+  }
+  return card("live","Real money","Live","Your record. Every trade you took for real, and only those.")+
+         card("backtest","Replay mode","Backtest","Trades taken in replay. Kept apart from every live number.");
+}
+function openChooser(){
+  if(document.getElementById("chooser")) return;
+  var el=document.createElement("div"); el.className="chooser"; el.id="chooser";
+  el.setAttribute("role","dialog"); el.setAttribute("aria-modal","true"); el.setAttribute("aria-label","Choose a journal");
+  el.innerHTML='<div class="chin"><div class="chbrand"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5,26.5L16,5.5L27.5,26.5"/></svg>Logos</div>'+
+    '<h2 class="chq">Which journal are you opening?</h2>'+
+    '<p class="chsub">The whole journal becomes the one you pick: trades, calendar and analytics.</p>'+
+    '<div class="chcards" id="chCards">'+chooserCardsHTML()+'</div>'+
+    '<p class="chfoot">Come back here any time from the Live / Backtest pill at the top<span class="kb">, or with <kbd>Alt</kbd> <kbd>B</kbd></span>.</p></div>';
+  var prev=document.activeElement;
+  function close(){ el.remove(); if(prev && prev.focus && document.contains(prev)) prev.focus(); }
+  el.addEventListener("click",function(e){ var c=e.target.closest(".chcard"); if(!c) return; var m=c.dataset.mode; close(); setMode(m); window.scrollTo({top:0,behavior:"instant"}); });
+  el.addEventListener("keydown",function(e){
+    var cards=$$(".chcard",el), i=cards.indexOf(document.activeElement), k=e.key.toLowerCase();
+    /* nothing to go back to until a journal has been picked once */
+    if(e.key==="Escape"){ if(modeChosen){ e.preventDefault(); close(); } return; }
+    if(e.key==="Tab" || e.key==="ArrowRight" || e.key==="ArrowLeft" || e.key==="ArrowDown" || e.key==="ArrowUp"){ e.preventDefault(); cards[i===0?1:0].focus(); return; }
+    if(!e.altKey && !e.ctrlKey && !e.metaKey && (k==="l" || k==="b")){ e.preventDefault(); cards[k==="l"?0:1].click(); }
+  });
+  document.body.appendChild(el);
+  var f=$('.chcard[data-mode="'+mode+'"]',el); if(f) f.focus({preventScroll:true});
+}
+/* trades can arrive (first sync, an import) while the screen is up */
+function refreshChooser(){ var c=document.getElementById("chCards"); if(!c) return; var m=document.activeElement&&document.activeElement.dataset? document.activeElement.dataset.mode : null; c.innerHTML=chooserCardsHTML(); var f=m&&$('.chcard[data-mode="'+m+'"]',c); if(f) f.focus({preventScroll:true}); }
 function showTab(t){
   curTab=t; $$("#tabs button").forEach(function(b){ b.setAttribute("aria-selected", b.dataset.t===t?"true":"false"); });
   $("#viewTitle").textContent = TITLES[t] || t.charAt(0).toUpperCase()+t.slice(1);
-  $("#modeTabs").hidden = t==="ask";
+  $("#modeBtn").hidden = t==="ask";
   VIEWS.forEach(function(v){ $("#v-"+v).hidden=(v!==t); }); renderCurrent(); window.scrollTo({top:0,behavior:"instant"});
   /* the count under the box is worth having before you spend more, not after */
   if(t==="ask") aiUsage().then(function(n){ if(n!=null && curTab==="ask") renderAsk(); });
@@ -2799,23 +2896,24 @@ function renderCurrent(){
   else if(curTab==="ask") renderAsk();
   else renderAnalytics();
   renderData();   /* a no-op unless the settings panel happens to be open */
+  refreshChooser();
   refreshExportChip();
 }
 function tickClock(){ var e=tzParts("America/New_York"), c=tzParts("Asia/Shanghai"); $("#etT").textContent=e.hour+":"+e.minute+":"+e.second; $("#cnT").textContent=c.hour+":"+c.minute+":"+c.second; }
 document.addEventListener("keydown",function(e){
-  if(document.querySelector(".modal, .lightbox")) return;
+  if(document.querySelector(".modal, .lightbox, .chooser")) return;
   if(e.altKey&&!e.ctrlKey&&!e.metaKey){ var n=parseInt(e.key,10);
     if(n>=1&&n<=VIEWS.length){ e.preventDefault(); showTab(VIEWS[n-1]); return; }
     /* one past the tabs, and it has to stay one past them: the branch above
        claims 1..VIEWS.length, so a new tab silently swallows this number */
     if(n===VIEWS.length+1){ e.preventDefault(); openSettings(); return; }
-    if(e.key.toLowerCase()==="b" && curTab!=="ask"){ e.preventDefault(); setMode(mode==="backtest"?"live":"backtest"); return; }
+    if(e.key.toLowerCase()==="b" && curTab!=="ask"){ e.preventDefault(); openChooser(); return; }
     if(e.key.toLowerCase()==="n"){ e.preventDefault(); if(!isLogTab(curTab)) showTab("trades"); if(form&&form.id){ form=blankForm(); renderTrades(); } $("#pasteZone").focus(); return; } }
   if((e.ctrlKey||e.metaKey)&&e.key==="Enter"&&isLogTab(curTab)){ e.preventDefault(); saveTrade(); return; }
   if(e.key==="Escape"&&isLogTab(curTab)&&form&&form.id){ form=blankForm(); renderTrades(); }
 });
 $("#tabs").addEventListener("click",function(e){ var b=e.target.closest("button"); if(b){ if(b.dataset.t!=="trades") dayFilter=null; showTab(b.dataset.t); } });
-$("#modeTabs").addEventListener("click",function(e){ var b=e.target.closest("[data-mode]"); if(b && b.dataset.mode!==mode) setMode(b.dataset.mode); });
+$("#modeBtn").addEventListener("click", openChooser);
 $("#exportChip").addEventListener("click", openSettings);
 $("#settingsBtn").addEventListener("click", openSettings);
 $("#syncChip").addEventListener("click",function(){ if(!session) showSignIn(); else syncNow(); });
@@ -2824,6 +2922,9 @@ tickClock(); setInterval(tickClock,1000);
 openDB().then(migrateOldDB).then(function(){ return Promise.all([getAll("trades"),getAll("meta")]); }).then(function(r){
   r[0].forEach(function(t){ if(!t.deleted) S.trades.set(t.id,t); }); r[1].forEach(function(m){ S.meta[m.key]=m.value; });
   bindTrades(); bindCalendar(); bindAnalytics(); bindAsk(); showTab("trades"); refreshExportChip();
+  /* a reload in the same tab goes back to the journal it was on; otherwise ask */
+  var sm=null; try{ sm=sessionStorage.getItem(MODE_KEY); }catch(e){}
+  if(sm==="live" || sm==="backtest") setMode(sm); else openChooser();
   if(navigator.storage&&navigator.storage.persist) navigator.storage.persist();
   initCloud();
 }).catch(function(e){

@@ -25,7 +25,7 @@ A private trading journal. One HTML file, your own database behind it.
 | P&L / R / RR maths | `calc()` |
 | Contract sizing from the stop | `autoContracts()`, `applyAutoSize()`; the risk is in settings |
 | Win / loss / breakeven | `calc()`; the breakeven band (±R, default 0.2) is in settings as `beR` |
-| Live / Backtest tabs at the top | `mode`, `setMode()`, `isBT()`, `liveTrades()`, `btTrades()`, `modeTrades()`, `numbers()`; needs `supabase/migrations/20261104130000_backtest.sql` |
+| Choosing Live or Backtest (the opening screen and the pill in the top bar) | `openChooser()`, `chooserCardsHTML()`, `refreshChooser()`, `setMode()`, `mode`, `isBT()`, `liveTrades()`, `btTrades()`, `modeTrades()`, `numbers()`; needs `supabase/migrations/20261104130000_backtest.sql` |
 | Entry form and saving | `renderTrades()`, `saveTrade()` — Backtest is the same form and log, switched on `mode`; each side keeps its own draft in `forms` |
 | Your setup list (add / take off) | `setupFieldInner()`, `addSetupFromBox()`, `removeSetup()`, `setupList()`; synced by `syncSetups()`; needs `supabase/migrations/20261104120000_user_setups.sql` |
 | State-of-mind buttons | `mindSegHTML()`; the moods are `MINDS` |
@@ -260,6 +260,29 @@ what is set without printing the values.
 - **Free ceilings:** 500 MB database, 1 GB screenshots, 5 GB/month transfer.
 - **Needs a connection for first load on a new device.** A service worker would fix
   that and make it installable on a phone.
+
+---
+
+## Changes, 13 Nov 2026 — one journal at a time
+
+**The Live | Backtest tabs are gone.** The journal is one or the other, chosen on
+its own screen, and Trades, Calendar and Analytics all show only that one.
+
+- **Opening the journal asks which.** Two panes, Live and Backtest, each with its
+  net P&L, trade count and win rate. Click one, or press `L` or `B`.
+- **To change, go back to that screen**: the pill beside the page title (it reads
+  *Live* or, in amber, *Backtest*), or `Alt B`. `Alt B` no longer flips straight
+  across. `Esc` leaves the screen without changing anything.
+- **The choice lasts for the browser tab.** A reload stays where you were; a new
+  tab or a new day asks again, so it never quietly opens on the wrong journal.
+  It is kept in `sessionStorage` under `logos-mode` — nothing is synced or stored
+  with the trades.
+- Each side still keeps its own half-typed trade, and editing a trade still shows
+  *Logged as Live / Backtest* to move it across.
+- **Analytics still has *Live against backtest*.** It is the one table where the
+  two meet, and it was left in on purpose.
+- Settings: the *Defaults for a new trade* fields sit two to a row, so a long
+  label can't push one onto a line of its own.
 
 ---
 
