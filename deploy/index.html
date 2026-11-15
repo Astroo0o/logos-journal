@@ -42,11 +42,10 @@
      you scan in bulk (tables, fields, calendar cells) stays in the sans. */
   --serif:'Newsreader','Iowan Old Style','Charter',Georgia,serif;
   /* glass: what a tab is made of while the pointer is on it and once it is
-     chosen. a lit gradient, a bright top edge, a soft drop — white only, so it
-     adds depth without adding a colour. */
-  --glass:linear-gradient(180deg,rgba(255,255,255,.115),rgba(255,255,255,.04));
-  --glass-hi:linear-gradient(180deg,rgba(255,255,255,.19),rgba(255,255,255,.07));
-  --glass-edge:inset 0 1px 0 rgba(255,255,255,.24),inset 0 0 0 1px rgba(255,255,255,.07),inset 0 -1px 0 rgba(0,0,0,.25),0 10px 22px -12px rgba(0,0,0,.95);
+     chosen. a flat, even tint with a hairline edge — no gradient and no sheen. */
+  --glass:rgba(255,255,255,.06);
+  --glass-hi:rgba(255,255,255,.1);
+  --glass-edge:inset 0 0 0 1px rgba(255,255,255,.07);
   --glass-blur:blur(18px) saturate(170%);
   --spring:cubic-bezier(.3,1.45,.55,1);
   --r:8px; --r-sm:6px; --r-xs:4px;
@@ -87,8 +86,7 @@ a:hover{color:var(--accent-2);border-bottom-color:var(--accent)}
 .app{display:block}
 .side{position:fixed;left:0;top:0;bottom:0;width:var(--side-w);z-index:60;
   display:flex;flex-direction:column;gap:2px;padding:14px 10px 12px;
-  /* a breath of light in the top corner gives the glass something to sit on */
-  background:radial-gradient(130% 46% at 0% 0%,rgba(255,255,255,.05),transparent 72%),var(--bg);
+  background:var(--bg);
   border-right:1px solid var(--line);overflow-y:auto}
 .brand{display:flex;align-items:baseline;gap:9px;font-family:var(--serif);font-weight:600;font-size:22px;letter-spacing:-.01em;line-height:1;padding:6px 10px 24px}
 /* no tile, to match the tab icon — and because on a greyscale page a solid
@@ -105,17 +103,12 @@ nav button{appearance:none;background:none;border:none;color:var(--text-dim);fon
   display:flex;align-items:center;gap:9px}
 /* Every tab — sidebar, settings, the journal switch — is the same piece of glass.
    Hover lights it, the chosen one stays lit, and a press sinks it a hair and
-   lets it spring back. The sheen is a ::before so it can fade on its own. */
+   lets it spring back. */
 nav button,.setbtn,.modebtn{position:relative;isolation:isolate;border-radius:11px;
   transition:color .16s var(--ease),background .2s var(--ease),box-shadow .2s var(--ease),transform .32s var(--spring)}
-nav button::before,.setbtn::before,.modebtn::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;
-  pointer-events:none;opacity:0;transition:opacity .2s var(--ease);
-  background:radial-gradient(120% 90% at 50% -35%,rgba(255,255,255,.2),transparent 62%)}
 nav button:hover,.setbtn:hover,.modebtn:hover,
 nav button[aria-selected="true"]{color:var(--text);background:var(--glass);
   box-shadow:var(--glass-edge);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur)}
-nav button:hover::before,.setbtn:hover::before,.modebtn:hover::before,
-nav button[aria-selected="true"]::before{opacity:1}
 nav button:active,.setbtn:active,.modebtn:active{transform:scale(.955);background:var(--glass-hi);transition-duration:.08s}
 nav button[aria-selected="true"]{font-weight:600}
 nav button kbd{font-family:var(--mono);font-size:10px;color:var(--text-faint);margin-left:auto;
