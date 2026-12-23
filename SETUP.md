@@ -29,7 +29,7 @@ A private trading journal. One HTML file, your own database behind it.
 | Filling the form from a screenshot | `fillFromShot()`, `applyShot()`; the reader is `readShot()` and everything named `shot…`; off switch `SHOT_ON`; the text is read by the `shot` action in `supabase/functions/ai/index.ts` |
 | Entry form and saving | `renderTrades()`, `saveTrade()` — each journal keeps its own draft in `forms` |
 | Your setup list (add / take off) | `setupFieldInner()`, `addSetupFromBox()`, `removeSetup()`, `setupList()`; synced by `syncSetups()`; needs `supabase/migrations/20261104120000_user_setups.sql` |
-| State-of-mind buttons | `mindSegHTML()`; the moods are `MINDS` |
+| *Followed plan?* buttons | `mindSegHTML()`; the answers are `MINDS`, stored in the `mindset` column |
 | Fees, net P&L, exit time | `autoFees()`, `formTrade()`, `exitDtFrom()`, `heldMinutes()`; the rate is in settings; needs `supabase/migrations/20261103120000_entry_fields.sql` |
 | Sidebar tabs and their `Alt` numbers | `VIEWS`, `showTab()`; the numbers are generated from `VIEWS` |
 | The read-only trade viewer | `viewTrade()` |
@@ -287,6 +287,8 @@ that writes it against a table without it fails every sync until it exists.
   imports, into whichever journal is open.
 - Two devices adding journals at the same moment can end up with more than five. All
   of them show; adding is off until you are under the limit.
+- **Followed plan? Yes / No** replaces *State of mind*, in the form, the log and
+  Analytics. A trade that carries an old mood keeps it. No migration needed.
 - **Online only.** *Work offline* is gone: with no connection, or signed out, nothing
   can be added, changed or deleted. See `notConnected()` and `showConnection()`.
 

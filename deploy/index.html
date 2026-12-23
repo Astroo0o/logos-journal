@@ -352,8 +352,8 @@ kbd{font-family:var(--mono);font-size:10.5px;padding:1px 5px;border:1px solid va
 #setupNew{width:150px;padding:6px 9px;font-size:12.5px}
 .f > .lbl .linkbtn{text-transform:none;letter-spacing:0;font-weight:400;margin-left:6px;font-size:11px}
 .pill.mind{color:var(--text-dim)}
-.pill.mind.planned{color:var(--up)}
-.pill.mind.fomo,.pill.mind.revenge,.pill.mind.impulsive{color:var(--warn)}
+.pill.mind.planned,.pill.mind.plan-yes{color:var(--up)}
+.pill.mind.plan-no,.pill.mind.fomo,.pill.mind.revenge,.pill.mind.impulsive{color:var(--warn)}
 .thumbs .t .x{position:absolute;top:5px;right:5px;background:rgba(10,10,10,.85);border:1px solid var(--line);
   color:var(--text-dim);border-radius:var(--r-xs);cursor:pointer;font-size:12px;padding:0 6px;line-height:18px;
   transition:color .12s var(--ease),border-color .12s var(--ease),background .12s var(--ease)}
@@ -365,7 +365,7 @@ kbd{font-family:var(--mono);font-size:10.5px;padding:1px 5px;border:1px solid va
 /* The numeric rows of the entry form sit on one column grid, so Entry lines up
    under Entry time and every field edge lands on a shared track. Eight tracks
    at full width; it refolds on its own down to two on a phone. Rows of
-   free-width pickers (setup, state of mind, notes) stay plain .fgrid. */
+   free-width pickers (setup, followed plan, notes) stay plain .fgrid. */
 .fgrid.cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));max-width:1056px;align-items:end}
 .fgrid.cols .f.w2{grid-column:span 2}
 .fgrid.cols input,.fgrid.cols select{width:100%}
@@ -835,12 +835,15 @@ function saveSetups(list){
    is in supabase/functions/ai/index.ts; the two have to change together. */
 var AI_TAGS = ["followed-plan","moved-stop","no-stop","chased-entry","late-entry","early-exit","held-past-target","oversized","revenge","overtrading","hesitated","plan-deviation","news-risk","tired"];
 function tagLabel(t){ return String(t||"").replace(/-/g," ").replace(/^./,function(c){return c.toUpperCase();}); }
-/* State of mind at entry: one honest tap per trade. Kept short and fixed for
-   the same reason the tags are — five values can be compared against each
-   other in Analytics; free text can't. "Planned" is the one you want to see
-   most, so it comes first and is the only one drawn in green. */
-var MINDS = [["planned","Planned"],["hesitant","Hesitant"],["impulsive","Impulsive"],["fomo","FOMO"],["revenge","Revenge"]];
-var MIND_LABEL = {}; MINDS.forEach(function(m){ MIND_LABEL[m[0]]=m[1]; });
+/* Did you follow your plan: one honest tap per trade. Yes or no, because a
+   question with two answers gets answered, and it splits the results in two
+   groups big enough to compare. Stored in `mindset`, which used to hold a state
+   of mind; a trade logged with one of those keeps it, and it still counts. */
+var MINDS = [["plan-yes","Yes","Followed plan"],["plan-no","No","Off plan"]];
+var OLD_MINDS = [["planned","Planned"],["hesitant","Hesitant"],["impulsive","Impulsive"],["fomo","FOMO"],["revenge","Revenge"]];
+/* every answer a trade can carry, in the order they are listed: [key, name] */
+var MIND_ALL = MINDS.map(function(m){ return [m[0],m[2]]; }).concat(OLD_MINDS);
+var MIND_LABEL = {}; MIND_ALL.forEach(function(m){ MIND_LABEL[m[0]]=m[1]; });
 function mindPill(m){ return MIND_LABEL[m]? '<span class="pill mind '+m+'">'+MIND_LABEL[m]+'</span>' : ""; }
 var DEFAULTS = {instrument:"MGC", contracts:1, playbook:"", riskUsd:null, feePerCtr:null, beR:0.2};
 
@@ -1249,7 +1252,7 @@ function removeSetup(name){
   refreshSetupField();
 }
 function mindSegHTML(){
-  return '<div class="seg segwrap" role="group" aria-label="State of mind" id="mindSeg">'+MINDS.map(function(m){
+  return '<div class="seg segwrap" role="group" aria-label="Followed plan?" id="mindSeg">'+MINDS.map(function(m){
     return '<button type="button" data-mind="'+m[0]+'" aria-pressed="'+(form.mindset===m[0])+'">'+m[1]+'</button>'; }).join("")+'</div>';
 }
 /* re-size when entry, stop or instrument change; typing a size yourself turns this off */
@@ -1320,7 +1323,7 @@ function renderTrades(){
      numIn("pnlOverride","Net P&L $",{opt:"auto",ph:isNum(c.calcPnl)?c.calcPnl.toFixed(2):""})+
      '</div><div class="fgrid">'+
      '<div class="f" id="setupField">'+setupFieldInner()+'</div>'+
-     '<div class="f"><span class="lbl">State of mind</span>'+mindSegHTML()+'</div>'+
+     '<div class="f"><span class="lbl">Followed plan?</span>'+mindSegHTML()+'</div>'+
      '</div><div class="fgrid"><div class="f" style="flex:1"><label for="in-notes">Notes</label><textarea id="in-notes" data-f="notes" rows="2">'+esc(form.notes)+'</textarea></div></div>';
   h+='<div class="paste'+(form.shots.length>1?" many":"")+'" id="pasteZone" tabindex="0" aria-label="Screenshot, optional: paste with Ctrl+V, drop an image, or click to choose">'+shotsInner()+'<input type="file" id="fileIn" accept="image/*" multiple hidden></div>'+
      '<p class="readmsg" id="readMsg" role="status"'+(form.read?'':' hidden')+'>'+readMsgHTML()+'</p>';
@@ -1377,7 +1380,7 @@ var COLS=[
   ["dir","Direction",0,function(t){return t.direction||"";},function(t){return dirPill(t.direction)||'<span class="faint">—</span>';}],
   /* no Setup column: it was taken out of the log on purpose. The setup is
      picked in the form and read in Analytics and the trade viewer instead. */
-  ["mind","Mind",0,function(t){ var i=MINDS.map(function(m){return m[0];}).indexOf(t.mindset); return i<0? null : i; },function(t){return mindPill(t.mindset)||'<span class="faint">—</span>';}],
+  ["mind","Plan",0,function(t){ var i=MIND_ALL.map(function(m){return m[0];}).indexOf(t.mindset); return i<0? null : i; },function(t){return mindPill(t.mindset)||'<span class="faint">—</span>';}],
   /* one tag and a count, never the whole list: a cell that wraps to two lines
      makes that row taller than its neighbours and the log stops scanning */
   ["tags","Tags",0,function(t){return (t.aiTags||[]).length;},function(t){return tagPills(t.aiTags,1)||'<span class="faint">—</span>';}],
@@ -2387,12 +2390,12 @@ function exitsVsPlan(T){
   var ro='Planned <b>'+avgPlan.toFixed(2)+'R</b> on average'+(wins.length? '; winners took <b>'+fmtR(avgWinR)+'</b>, and <b>'+early.length+' of '+wins.length+'</b> left before the target' : '')+'. Based on '+P.length+' trade'+(P.length===1?"":"s")+' with a stop and a target.';
   return {table:[["","Trades","Share","Net P&L","Avg R"], rows], readout:ro};
 }
-/* Each state of mind against the others, with profit factor alongside the win
+/* Plan followed against not followed, with profit factor alongside the win
    rate — a planned trade that wins less often can still pay far more. Trades
    with nothing recorded get their own row so the rows add up to the total. */
 function byMind(T){
   function pfOf(L){ var w=0, l=0; L.forEach(function(t){ if(t.c.pnl>0) w+=t.c.pnl; else l-=t.c.pnl; }); return l>0? (w/l).toFixed(2) : w>0? "∞" : "—"; }
-  var rows=MINDS.map(function(m){ var L=T.filter(function(t){ return t.mindset===m[0]; }); return L.length? statRow(m[1],L).concat([pfOf(L)]) : null; }).filter(Boolean);
+  var rows=MIND_ALL.map(function(m){ var L=T.filter(function(t){ return t.mindset===m[0]; }); return L.length? statRow(m[1],L).concat([pfOf(L)]) : null; }).filter(Boolean);
   if(!rows.length) return null;
   var none=T.filter(function(t){ return !MIND_LABEL[t.mindset]; });
   if(none.length) rows.push(statRow("— not recorded —",none).concat([pfOf(none)]));
@@ -2451,7 +2454,7 @@ function renderAnalytics(){
   var ev=exitsVsPlan(T);
   h+='<div class="chartp"><p class="q">Exits against the plan</p>'+(ev? tableHTML(ev.table)+'<p class="readout">'+ev.readout+'</p>' : '<div class="empty">Needs trades with a stop and a target.</div>')+'</div>';
   var bm=byMind(T);
-  h+='<div class="chartp"><p class="q">By state of mind</p>'+(bm? tableHTML(bm)+'' : '<div class="empty">Tag your state of mind when you log a trade and this fills in.</div>')+'</div>';
+  h+='<div class="chartp"><p class="q">By followed plan</p>'+(bm? tableHTML(bm)+'' : '<div class="empty">Answer “Followed plan?” when you log a trade and this fills in.</div>')+'</div>';
   h+='<div class="chartp"><p class="q">By day of the week</p>'+tableHTML(byWeekday(T))+'</div>';
   h+='<div class="chartp"><p class="q">Breakdown</p>'+tableHTML(breakdown(T))+'</div>';
   /* the one place journals meet, and only once two of them have trades in range */
@@ -3298,7 +3301,7 @@ function journalText(){
   out+=aiGroup("BY SETUP", bySetup(T).filter(function(r){ return r.k!=="No setup"; }).map(function(r){ return [r.k, T.filter(function(t){return t.setup===r.k;})]; })
         .concat([["(unlabelled)", T.filter(function(t){ return !t.setup; })]]),
         "picked by the trader when logging, or read from the notes where they said so");
-  out+=aiGroup("BY STATE OF MIND AT ENTRY", MINDS.map(function(m){ return [m[1], T.filter(function(t){ return t.mindset===m[0]; })]; })
+  out+=aiGroup("BY WHETHER THE PLAN WAS FOLLOWED", MIND_ALL.map(function(m){ return [m[1], T.filter(function(t){ return t.mindset===m[0]; })]; })
         .concat([["(not recorded)", T.filter(function(t){ return !MIND_LABEL[t.mindset]; })]]),
         "tagged by the trader at the time of logging");
   out+=aiGroup("BY TAG", AI_TAGS.map(function(k){ return [k, T.filter(function(t){ return (t.aiTags||[]).indexOf(k)>=0; })]; }),
@@ -3326,7 +3329,7 @@ function journalText(){
          " | entry "+fmtP(t.entry)+" stop "+fmtP(t.stop)+" target "+fmtP(t.target)+" exit "+fmtP(t.exit)+
          " | "+aUSD(c.pnl)+" | "+aR(c.R)+" | planned "+(isNum(c.plannedRR)?c.plannedRR.toFixed(2)+"RR":"n/a")+
          " | stop "+(isNum(c.stopTicks)?c.stopTicks+" ticks":"n/a")+" | "+(c.outcome||"?")+
-         " | setup "+(t.setup||"none")+" | mind "+(MIND_LABEL[t.mindset]||"n/a")+" | tags "+((t.aiTags||[]).join(",")||"none")+
+         " | setup "+(t.setup||"none")+" | plan "+(MIND_LABEL[t.mindset]||"n/a")+" | tags "+((t.aiTags||[]).join(",")||"none")+
          (c.fees? " | fees "+aUSD(-c.fees) : "")+(isNum(c.heldMin)? " | held "+c.heldMin+"m" : "")+"\n";
     var nt=(t.notes||"").trim();
     if(nt) s+="   notes: "+(nt.length>700? nt.slice(0,700)+" […]" : nt).replace(/\n+/g," / ")+"\n";
