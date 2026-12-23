@@ -104,13 +104,13 @@ nav button{appearance:none;background:none;border:none;color:var(--text-dim);fon
 /* Every tab — sidebar, settings, the journal switch — is the same piece of glass.
    Hover lights it, the chosen one stays lit, and a press sinks it a hair and
    lets it spring back. */
-nav button,.setbtn,.modebtn{position:relative;isolation:isolate;border-radius:11px;
+nav button,.setbtn,.jbtn,.jsec .jic{position:relative;isolation:isolate;border-radius:11px;
   transition:color .16s var(--ease),background .2s var(--ease),box-shadow .2s var(--ease),transform .32s var(--spring)}
-nav button:hover,.setbtn:hover,.modebtn:hover,
-nav button[aria-selected="true"]{color:var(--text);background:var(--glass);
+nav button:hover,.setbtn:hover,.jbtn:hover,.jsec .jic:hover,
+nav button[aria-selected="true"],nav button[aria-current="true"]{color:var(--text);background:var(--glass);
   box-shadow:var(--glass-edge);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur)}
-nav button:active,.setbtn:active,.modebtn:active{transform:scale(.955);background:var(--glass-hi);transition-duration:.08s}
-nav button[aria-selected="true"]{font-weight:600}
+nav button:active,.setbtn:active,.jbtn:active,.jsec .jic:active{transform:scale(.955);background:var(--glass-hi);transition-duration:.08s}
+nav button[aria-selected="true"],nav button[aria-current="true"]{font-weight:600}
 nav button kbd{font-family:var(--mono);font-size:10px;color:var(--text-faint);margin-left:auto;
   font-weight:400;border:none;background:none;padding:0}
 .sidefoot{margin-top:auto;padding-top:14px;display:flex;flex-direction:column;gap:9px}
@@ -132,19 +132,25 @@ nav button kbd{font-family:var(--mono);font-size:10px;color:var(--text-faint);ma
   padding:0 var(--pad);background:rgba(10,10,10,.7);border-bottom:1px solid var(--line);
   -webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%)}
 .viewtitle{font-family:var(--serif);font-size:23px;font-weight:600;margin:0;letter-spacing:-.012em;line-height:1}
-/* Which journal you are in. Live and Backtest used to be a pair of tabs here;
-   now the journal is one or the other, picked on its own screen (.chooser),
-   and this only says which and takes you back there. Backtest is amber for
-   the same reason it always was: it is the one you must not mistake for live. */
-.modebtn{appearance:none;border:none;color:var(--text);font-family:var(--sans);font-size:13px;font-weight:600;
-  letter-spacing:-.008em;padding:6px 12px 6px 13px;margin-left:10px;cursor:pointer;white-space:nowrap;
-  display:inline-flex;align-items:center;gap:8px;border-radius:999px;
+/* The journals, listed under the tabs. The heading row carries the two things
+   you do to the list itself; everything else is one click on a name. */
+.jsec{margin-top:26px;display:flex;flex-direction:column;gap:4px}
+.jhead{display:flex;align-items:center;gap:2px;padding:0 4px 0 11px}
+.jhead h4{margin:0;flex:1}
+.jsec .jic{appearance:none;background:none;border:none;color:var(--text-faint);width:26px;height:26px;padding:0;
+  display:grid;place-items:center;border-radius:8px;cursor:pointer}
+.jsec .jic svg{display:block}
+.jsec .jic:disabled{opacity:.35;cursor:default;background:none;box-shadow:none;transform:none}
+.jsec nav button span{overflow:hidden;text-overflow:ellipsis;min-width:0}
+/* Which journal is open, and the way to the others. On a phone the list above
+   has no room, so this is the only way across. */
+.jbtn{appearance:none;border:none;color:var(--text);font-family:var(--sans);font-size:13px;font-weight:600;
+  letter-spacing:-.008em;padding:6px 11px 6px 14px;margin-left:10px;cursor:pointer;white-space:nowrap;
+  display:inline-flex;align-items:center;gap:7px;border-radius:999px;min-width:0;max-width:240px;
   background:rgba(255,255,255,.035);box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
-.modebtn .dot{width:6px;height:6px;border-radius:50%;background:var(--text);flex:none}
-.modebtn svg{display:block;color:var(--text-faint);flex:none;transition:color .16s var(--ease)}
-.modebtn:hover svg{color:var(--text)}
-.modebtn[data-mode="backtest"]{color:var(--warn)}
-.modebtn[data-mode="backtest"] .dot{background:var(--warn)}
+.jbtn span{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.jbtn svg{display:block;color:var(--text-faint);flex:none;transition:color .16s var(--ease)}
+.jbtn:hover svg{color:var(--text)}
 .status{margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 main{padding:34px var(--pad) 110px}
 #banners{padding:0 var(--pad)}
@@ -168,7 +174,8 @@ main{padding:34px var(--pad) 110px}
   .side{background:var(--bg)}
   /* the selected tab in the strip above already names the view */
   .viewtitle{display:none}
-  .modebtn{margin-left:0}
+  .jbtn{margin-left:0}
+  .jsec{display:none}
   .clocks{flex-direction:row;gap:12px;padding:0}
   .clock .zone{width:auto}
   .content{margin-left:0}
@@ -183,6 +190,7 @@ main{padding:34px var(--pad) 110px}
   nav button{padding:7px 10px}
   .side{gap:6px}
   .status{gap:5px}
+  .jbtn{max-width:32vw}
   .status .chip{padding:3px 9px}
   .chip[data-short] > span:last-child{display:none}
   .chip[data-short]::after{content:attr(data-short)}
@@ -254,6 +262,8 @@ select{font-family:var(--sans);font-size:13px;padding:8px 9px;cursor:pointer}
 textarea{min-height:104px;resize:vertical;font-size:13.5px;line-height:1.7;padding:11px 13px}
 input:hover,select:hover,textarea:hover{border-color:var(--line)}
 input:focus,select:focus,textarea:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px var(--accent-soft);background:var(--surface)}
+/* filled in from the screenshot, not yet checked by you */
+.f input.num.auto,.f input.dt.auto,.f select.auto{border-color:var(--warn-line)}
 input.flag{border-color:var(--down);box-shadow:0 0 0 3px var(--down-soft)}
 input::placeholder,textarea::placeholder{color:#444444}
 .seg{display:inline-flex;border:1px solid var(--line-soft);border-radius:var(--r-sm);overflow:hidden;
@@ -285,7 +295,6 @@ kbd{font-family:var(--mono);font-size:10.5px;padding:1px 5px;border:1px solid va
 .pill.short{color:var(--down)}
 .pill.setup{font-family:var(--mono);color:var(--text)}
 .pill.sun{color:var(--warn)}
-.pill.bt{color:var(--warn)}
 .linkbtn{appearance:none;background:none;border:none;padding:0;font:inherit;color:var(--text-dim);text-decoration:underline;cursor:pointer}
 .linkbtn:hover{color:var(--text)}
 .pill.inst{font-family:var(--mono);letter-spacing:.01em;color:var(--text);font-weight:500}
@@ -322,6 +331,8 @@ kbd{font-family:var(--mono);font-size:10.5px;padding:1px 5px;border:1px solid va
 .paste .hint{margin:auto 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--text-faint);font-size:12.5px;line-height:1.6}
 .paste .hint b{color:var(--text-dim);font-size:12.5px;font-weight:500}
 .paste .hint .ic{color:var(--text-faint);opacity:.6;flex:none}
+.readmsg{margin:8px 0 0;font-size:12px;line-height:1.6;color:var(--text-dim)}
+.readmsg b{color:var(--warn);font-weight:500}
 .thumbs{display:flex;gap:8px;flex-wrap:wrap}
 .thumbs .t{position:relative;border:1px solid var(--line-soft);border-radius:var(--r-sm);overflow:hidden;background:var(--surface)}
 .thumbs .t img{display:block;height:124px;max-width:300px;object-fit:cover;cursor:zoom-in}
@@ -679,52 +690,27 @@ td .tags{flex-wrap:nowrap}
 }
 .dots::after{content:"";animation:dots 1.4s steps(4,end) infinite}
 @keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
-/* ======================= choosing a journal ======================= */
-/* Its own screen, not a control: you open Live or you open Backtest, and the
-   whole journal is that one until you come back here. Two panes of glass. */
-.chooser{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:32px 20px;overflow:auto;
-  background:radial-gradient(80% 55% at 50% 0%,rgba(255,255,255,.075),transparent 70%),rgba(8,8,8,.88);
-  -webkit-backdrop-filter:blur(30px) saturate(150%);backdrop-filter:blur(30px) saturate(150%);animation:fade .2s var(--ease)}
-.chin{width:100%;max-width:780px;display:flex;flex-direction:column;align-items:center;text-align:center}
-.chbrand{display:flex;align-items:center;gap:10px;font-family:var(--serif);font-size:22px;font-weight:600;color:var(--text-dim)}
-.chbrand svg{width:17px;height:17px;display:block}
-.chq{font-family:var(--serif);font-size:clamp(28px,4.4vw,42px);font-weight:500;letter-spacing:-.018em;line-height:1.12;margin:22px 0 38px}
-.chcards{display:grid;grid-template-columns:1fr 1fr;gap:18px;width:100%}
-.chcard{appearance:none;border:none;text-align:center;align-items:center;font-family:var(--sans);color:var(--text);cursor:pointer;
-  position:relative;isolation:isolate;display:flex;flex-direction:column;min-height:0;padding:30px 28px 28px;border-radius:22px;
-  background:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.022));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 0 0 1px rgba(255,255,255,.07),0 30px 60px -34px #000;
-  animation:rise .34s var(--ease) backwards;
-  transition:transform .42s var(--spring),background .25s var(--ease),box-shadow .25s var(--ease)}
-.chcard + .chcard{animation-delay:.06s}
-.chcard::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;opacity:0;
-  transition:opacity .25s var(--ease);background:radial-gradient(110% 70% at 50% -25%,rgba(255,255,255,.17),transparent 62%)}
-.chcard:hover,.chcard:focus-visible{transform:translateY(-4px);background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.04));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 0 0 1px rgba(255,255,255,.11),0 40px 70px -34px #000}
-.chcard:hover::before,.chcard:focus-visible::before{opacity:1}
-.chcard:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:22px}
-.chcard:active{transform:scale(.975);transition-duration:.09s}
-.chcard .k{font-size:10px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:var(--text-faint);
-  display:flex;align-items:center;justify-content:center;gap:8px;min-height:14px}
-.chcard .k .dot{width:6px;height:6px;border-radius:50%;background:var(--text)}
-.chcard[data-mode="backtest"] .k .dot{background:var(--warn)}
-.chcard .k .cur{letter-spacing:.13em;color:var(--text-dim)}
-.chcard .t{font-family:var(--serif);font-size:44px;font-weight:500;letter-spacing:-.02em;line-height:1.05;margin-top:14px}
-.chcard .n{font-family:var(--serif);font-variant-numeric:lining-nums tabular-nums;font-size:27px;font-weight:500;
-  letter-spacing:-.012em;line-height:1.15;margin-top:26px}
-.chcard .m{font-size:12px;color:var(--text-faint);margin-top:3px}
-.chcard .arr{margin-top:24px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
-  color:var(--text-dim);background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);
-  transition:transform .42s var(--spring),color .2s var(--ease),background .2s var(--ease)}
-.chcard:hover .arr,.chcard:focus-visible .arr{transform:scale(1.1);color:var(--on-accent);background:var(--accent)}
-@media(max-width:620px){
-  .chooser{place-items:start center;padding:28px 16px}
-  .chq{margin-bottom:26px}
-  .chcards{grid-template-columns:1fr;gap:12px}
-  .chcard{padding:22px 22px 20px;border-radius:18px}
-  .chcard .t{font-size:34px;margin-top:10px}
-  .chcard .n{margin-top:16px;font-size:23px}
-  .chcard .arr{margin-top:16px}
+/* ======================= the journals pop-up ======================= */
+.jrow{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line-soft);padding:6px 0;min-height:62px}
+.jrow:first-child{border-top:1px solid var(--line-soft)}
+.jopen{appearance:none;background:none;border:none;color:var(--text);font-family:var(--sans);text-align:left;cursor:pointer;
+  flex:1;min-width:0;display:block;padding:7px 10px;border-radius:var(--r);transition:background .12s var(--ease)}
+.jopen:hover{background:var(--glass)}
+.jopen .jn{display:block;font-family:var(--serif);font-size:18px;font-weight:600;letter-spacing:-.01em;line-height:1.25;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jopen .jm{display:block;font-size:12px;color:var(--text-faint);margin-top:1px}
+.jrow .cur{font-size:11px;color:var(--text-dim);white-space:nowrap}
+.jrow input.txt{flex:1;width:auto;margin-left:10px}
+.jadd{display:flex;gap:8px;margin-top:18px}
+.jadd input.txt{flex:1;width:auto}
+.jfoot{display:flex;gap:12px;margin:8px 0 0;min-height:19px}
+@media(max-width:520px){
+  .jrow{flex-wrap:wrap;row-gap:0;padding-bottom:10px}
+  .jopen{flex:1 1 100%}
+  .jrow [data-jm="rename"]{margin-left:10px}
+  .jrow .cur{order:9;margin-left:auto}
+  .jrow.edit{padding-top:10px}
+  .jrow.edit input.txt{flex:1 1 100%;margin:0 0 8px}
 }
 
 /* ======================= the ledger layer ======================= */
@@ -775,6 +761,13 @@ input.num,input.txt,input.dt,select,textarea,.seg,.filters input[type=date]{bord
     <button role="tab" aria-selected="false" data-t="analytics">Analytics<kbd>Alt 3</kbd></button>
     <button role="tab" aria-selected="false" data-t="ask">Ask<kbd>Alt 4</kbd></button>
   </nav>
+  <div class="jsec">
+    <div class="jhead"><h4 id="jHead">Journals</h4>
+      <button class="jic" id="jManage" title="Manage journals — Alt B" aria-label="Manage journals"><svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></button>
+      <button class="jic" id="jAdd" title="New journal" aria-label="New journal"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+    </div>
+    <nav id="jList" aria-labelledby="jHead"></nav>
+  </div>
   <div class="sidefoot">
     <div class="clocks">
       <div class="clock"><span class="zone">ET</span><span class="t" id="etT">--:--</span></div>
@@ -787,7 +780,7 @@ input.num,input.txt,input.dt,select,textarea,.seg,.filters input[type=date]{bord
 <div class="content">
   <header class="topbar">
     <h1 class="viewtitle" id="viewTitle">Trades</h1>
-    <button class="modebtn" id="modeBtn" data-mode="live" title="Switch journal — Alt B"><span class="dot" aria-hidden="true"></span><span id="modeName">Live</span><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4 3 8l4 4"/><path d="M3 8h14"/><path d="m17 12 4 4-4 4"/><path d="M21 16H7"/></svg></button>
+    <button class="jbtn" id="journalBtn" aria-haspopup="dialog" title="Journals — Alt B"><span id="journalName"></span><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 9 4-4 4 4"/><path d="m16 15-4 4-4-4"/></svg></button>
     <div class="status">
       <span class="chip" id="saveChip" data-s="ok" data-short=""><span class="dot"></span><span>Ready</span></span>
       <button class="chip" id="syncChip" hidden><span class="dot"></span><span>—</span></button>
@@ -821,6 +814,9 @@ var INSTR = {MGC:{tick:0.10, pv:10}, GC:{tick:0.10, pv:100}};
    off until supabase/functions/ai is deployed — SETUP.md, "The AI features".
    Flip this to true to bring all of them back; nothing else has to change. */
 var AI_ON = false;
+/* Reading a DeepCharts screenshot into the entry form uses the same function
+   but is switched on its own, so it works without the labeller and Ask. */
+var SHOT_ON = true;
 /* Setups are yours: a list you add to and take names off, kept in
    S.meta.setups as {list, at, dirty} and synced to the user_setups table so
    every device shows the same buttons. A trade stores its setup as plain
@@ -958,23 +954,51 @@ function autoContracts(t){
   var per=Math.abs(t.entry-t.stop)*I.pv; if(!(per>0)) return null;
   return Math.max(1, Math.floor(budget/per+1e-9));
 }
+/* ---------- journals ----------
+   Up to five, each with a name of your own. A trade belongs to exactly one, by
+   journalId, and every section — the log, the calendar, Analytics, Ask — shows
+   only the one that is open. The list is S.meta.journals, synced to the
+   `journals` table; a deleted one stays in it as a tombstone so the deletion
+   reaches your other devices.
+   The first journal always has the id "main" and an edit time of 1, so two new
+   devices start with the same journal rather than one each, and any copy that
+   is already in the database beats it.
+   A trade from before this has no journalId. It is left where it is, in the
+   database and in this browser's cache, and never loaded. */
+var JOURNAL_MAX_N=5, JOURNAL_MAX_LEN=32, FIRST_JOURNAL="main", openJ=FIRST_JOURNAL;
+/* control characters, and half of an emoji cut at the limit, are refused by the
+   database, and one bad name would hold up the whole list */
+function cleanJournalName(s){ if(typeof s!=="string") return null; s=s.replace(/[\s\u0000-\u001f\u007f]+/g," ").trim().slice(0,JOURNAL_MAX_LEN).replace(/[\ud800-\udbff]$/,"").trim(); return s||null; }
+function journals(){ return (S.meta.journals||[]).filter(function(j){ return !j.deleted; }).sort(function(a,b){ return (a.createdAt||0)-(b.createdAt||0) || (a.id<b.id?-1:1); }); }
+function journalById(id){ return journals().filter(function(j){ return j.id===id; })[0]||null; }
+function journalNameOf(id){ var j=journalById(id); return j? j.name : ""; }
+function journalNamed(name, except){ var k=String(name).toLowerCase(); return journals().filter(function(j){ return j.id!==except && j.name.toLowerCase()===k; })[0]||null; }
+/* The list with some journals changed: each patch is {id, ...what is new}. A
+   new array every time, so a sync part-way through keeps the one it read. */
+function patchedJournals(patches, stamp){
+  var list=(S.meta.journals||[]).slice();
+  patches.forEach(function(p){
+    var i=list.map(function(j){ return j.id; }).indexOf(p.id);
+    var v=Object.assign({createdAt:stamp, deleted:false}, i>=0? list[i] : {}, p, {updatedAt:stamp, dirty:cloudOn()?1:0});
+    if(i>=0) list[i]=v; else list.push(v);
+  });
+  return list;
+}
+function keepJournals(){ return quiet(["meta"],function(tx){ var m=tx.objectStore("meta"); m.put({key:"journals",value:S.meta.journals}); m.put({key:"openJournal",value:openJ}); }).catch(function(e){ console.warn("The journal list was not saved:", (e&&e.message)||e); }); }
+/* There is always at least one, and the open one is always one of them. */
+function settleJournals(){
+  var had=S.meta.journals, open=openJ;
+  if(!Array.isArray(had) || !had.length) S.meta.journals=[{id:FIRST_JOURNAL, name:"My journal", createdAt:Date.now(), updatedAt:1, deleted:false, dirty:1}];
+  else if(!journals().length) S.meta.journals=patchedJournals([{id:FIRST_JOURNAL, name:"My journal", deleted:false}], Date.now());
+  if(!journalById(openJ)) switchForm(journals()[0].id, true);
+  if(had===S.meta.journals && open===openJ) return false;
+  S.meta.openJournal=openJ; keepJournals(); return true;
+}
 function sortedTrades(){ return Array.from(S.trades.values()).sort(function(a,b){ return a.dt<b.dt?-1:a.dt>b.dt?1:(a.createdAt||0)-(b.createdAt||0); }); }
-/* Live and Backtest are two journals in one: trades taken in replay mode are
-   logged the same way but never mix with live ones. Every section — the log,
-   the calendar, Analytics — shows whichever `mode` the tabs at the top are
-   on, so the backtest calendar and analytics are the live ones pointed at
-   other trades. Ask only ever reads live trades.
-   A trade from before this (or from an older page) marked `missed` is read
-   as a backtest: both meant "not part of my live record". */
-var mode="live";
-function isBT(t){ return !!(t && (t.backtest || t.missed)); }
-function liveTrades(){ return sortedTrades().filter(function(t){ return !isBT(t); }); }
-function btTrades(){ return sortedTrades().filter(isBT); }
-function modeTrades(){ return mode==="backtest"? btTrades() : liveTrades(); }
-function inMode(t){ return isBT(t)===(mode==="backtest"); }
-/* Live trades are #1, #2, …; backtests are counted on their own as B1, B2, …
-   so logging a backtest never shifts your live trade numbers. */
-function numbers(){ var m=new Map(), a=0, b=0; sortedTrades().forEach(function(t){ m.set(t.id, isBT(t)? "B"+(++b) : ++a); }); return m; }
+function inJournal(t){ return t.journalId===openJ; }
+function journalTrades(id){ id=id||openJ; return sortedTrades().filter(function(t){ return t.journalId===id; }); }
+/* Every journal counts its own trades from #1. */
+function numbers(){ var m=new Map(), n={}; sortedTrades().forEach(function(t){ m.set(t.id, n[t.journalId]=(n[t.journalId]||0)+1); }); return m; }
 
 /* ---------- IndexedDB ---------- */
 var DB_NAME="logos-journal", OLD_DB_NAME="gc-asia-trade-journal", db=null;
@@ -1129,24 +1153,33 @@ document.addEventListener("click",function(e){ var img=e.target.closest("img[dat
    TRADES — paste a screenshot, fill a few fields, save. The table below is the log.
    ====================================================================== */
 var form=null, listSort={k:"dt",dir:-1}, dayFilter=null;
-/* Live and Backtest share one entry form and one log, pointed at different
-   trades. `form` belongs to formMode, the mode last shown on Trades; the
-   other mode's half-typed trade waits in `forms` until you switch back, so
-   flipping the tabs never loses or cross-files what you were typing. */
-var formMode="live", forms={};
+/* The journals share one entry form. `form` belongs to the open one; a
+   half-typed trade in any other waits in `forms`, by journal id, until you go
+   back, so switching never loses or cross-files what you were typing. */
+var forms={};
+/* Point the form at another journal. `carry` takes the half-typed trade along,
+   for when its own journal was deleted on another device while you typed. */
+function switchForm(id, carry){
+  if(id===openJ) return;
+  var draft=form, was=openJ, waiting=forms[id];
+  forms[was]=null; forms[id]=null; openJ=id; askLog=[];
+  if(carry && draft && draft.dirty && !(waiting&&waiting.dirty)){ draft.journalId=id; form=draft; return; }
+  if(!carry) forms[was]=draft;
+  form=waiting||null;
+}
 function isLogTab(t){ return t==="trades"; }
 /* which log columns are switched off, and whether the picker is open */
 var colsOpen=false;
 function hiddenCols(){ return S.meta.hiddenCols || {}; }
 var LOCKED_COLS={num:1, dt:1};
 function blankForm(){
-  var st=settings(), last=sortedTrades().slice(-1)[0];
-  return {id:null, dt:nowDt(), exitT:"", instrument:(last&&last.instrument)||st.instrument, setup:null, mindset:null, direction:null, backtest:formMode==="backtest",
+  var st=settings(), last=journalTrades().slice(-1)[0];
+  return {id:null, dt:nowDt(), exitT:"", instrument:(last&&last.instrument)||st.instrument, setup:null, mindset:null, direction:null, journalId:openJ,
           entry:null, stop:null, target:null, exit:null, contracts:(last&&isNum(last.contracts)?last.contracts:st.contracts), ctrAuto:true, fees:null, pnlOverride:null, notes:"", shots:[], removed:[], dirty:false};
 }
 /* an existing trade keeps the size and fees it was logged with until you change them */
 function formFromTrade(t){
-  return {id:t.id, dt:t.dt, exitT:ISO_DT.test(t.exitDt||"")? t.exitDt.slice(11,16) : "", instrument:t.instrument, setup:t.setup, mindset:t.mindset||null, direction:t.direction, backtest:isBT(t), entry:t.entry, stop:t.stop, target:t.target, exit:t.exit,
+  return {id:t.id, dt:t.dt, exitT:ISO_DT.test(t.exitDt||"")? t.exitDt.slice(11,16) : "", instrument:t.instrument, setup:t.setup, mindset:t.mindset||null, direction:t.direction, journalId:t.journalId, entry:t.entry, stop:t.stop, target:t.target, exit:t.exit,
           contracts:t.contracts, ctrAuto:false, fees:isNum(t.fees)? t.fees : null, pnlOverride:t.pnlOverride, notes:t.notes||"", shots:(t.screenshots||[]).map(function(r){ return Object.assign({},r); }), removed:[], dirty:false};
 }
 /* Your setups as one-tap buttons, plus a box to add one. Tap the chosen one
@@ -1208,15 +1241,14 @@ function ctrLabel(){
 
 function numIn(k, label, o){
   o=o||{}; var v=form[k];
-  return '<div class="f"><label for="in-'+k+'">'+label+(o.opt?' <span class="opt">'+o.opt+'</span>':'')+'</label><input class="num'+(o.s?" s":"")+'" id="in-'+k+'" data-f="'+k+'" inputmode="decimal" autocomplete="off" value="'+(isNum(v)?esc(o.int?String(v):String(v)):"")+'" placeholder="'+esc(o.ph||"")+'"></div>';
+  return '<div class="f"><label for="in-'+k+'">'+label+(o.opt?' <span class="opt">'+o.opt+'</span>':'')+'</label><input class="num'+(o.s?" s":"")+((form.filled||{})[k]?" auto":"")+'" id="in-'+k+'" data-f="'+k+'" inputmode="decimal" autocomplete="off" value="'+(isNum(v)?esc(o.int?String(v):String(v)):"")+'" placeholder="'+esc(o.ph||"")+'"></div>';
 }
 /* the notes box grows with what you type, so long notes stay readable without scrolling inside it */
 function autoGrow(el){ if(!el) return; el.style.height="auto"; el.style.height=Math.max(64, Math.min(360, el.scrollHeight+4))+"px"; }
 /* The headline numbers, so opening the journal tells you where you stand
-   without a trip to Analytics. Always all-time, never the day filter. On
-   Backtest they are the same four numbers for your replay trades. */
-function statStripHTML(bt){
-  var all=(bt? btTrades() : liveTrades()).map(function(t){ return calc(t); }).filter(function(c){ return isNum(c.pnl); });
+   without a trip to Analytics. Always all-time, never the day filter. */
+function statStripHTML(){
+  var all=journalTrades().map(function(t){ return calc(t); }).filter(function(c){ return isNum(c.pnl); });
   if(!all.length) return "";
   var net=0, w=0, l=0, b=0, rs=[], mo=localIso(new Date()).slice(0,7), mNet=0, mN=0;
   all.forEach(function(c){
@@ -1229,7 +1261,7 @@ function statStripHTML(bt){
   function st(label,val,d,note){
     return '<div class="stat '+d+'"><div class="sl">'+label+'</div><div class="sv '+(d==="up"?"go":d==="down"?"bad":"")+'">'+val+'</div><div class="sn">'+note+'</div></div>';
   }
-  function cnt(n){ return n+(bt? " backtest" : " trade")+(n===1?"":"s"); }
+  function cnt(n){ return n+" trade"+(n===1?"":"s"); }
   return '<div class="statstrip">'+
     st("Net P&amp;L", fmtUSD(net,true), dir(net), cnt(all.length))+
     st("Win rate", wr==null?"—":wr+"%", "", w+" win · "+l+" loss"+(b?" · "+b+" BE":""))+
@@ -1240,24 +1272,25 @@ function statStripHTML(bt){
 function renderTrades(){
   if(!isLogTab(curTab)) return;   /* showTab renders it on the way in */
   if(!form) form=blankForm();
-  var bt=mode==="backtest", host=$("#v-trades"), N=numbers(), editing=!!form.id, c=calc(formTrade(form)), af=autoFees(form);
-  /* a trade's mode differs from the tab on screen only after the "Logged as"
-     switch below is flipped while editing it — saving then moves it across */
-  var moving=editing && !!form.backtest!==bt;
-  var title=editing? (bt?"Edit backtest #":"Edit trade #")+N.get(form.id) : bt? "New backtest trade" : "New trade";
-  var h=statStripHTML(bt)+'<div class="panel"><div class="entryhead"><h3>'+title+'</h3>'+
+  if(!journalById(form.journalId)) form.journalId=openJ;   /* the one it was being moved to has been deleted */
+  var host=$("#v-trades"), N=numbers(), editing=!!form.id, c=calc(formTrade(form)), af=autoFees(form);
+  /* a trade's journal differs from the open one only after the Journal select
+     below is changed while editing it — saving then moves it across */
+  var js=journals(), moving=editing && form.journalId!==openJ;
+  var title=editing? "Edit trade #"+N.get(form.id) : "New trade";
+  var h=statStripHTML()+'<div class="panel"><div class="entryhead"><h3>'+title+'</h3>'+
         '<span class="spacer"></span>'+
         (editing?'<button class="btn" data-a="cancel">Cancel</button>':'')+'</div>';
   h+='<div class="entry"><div>';
   h+='<div class="fgrid cols">'+
-     '<div class="f w2"><label for="in-dt">Entry time</label><input class="dt" type="datetime-local" id="in-dt" data-f="dt" value="'+esc(form.dt||"")+'"></div>'+
+     '<div class="f w2"><label for="in-dt">Entry time</label><input class="dt'+((form.filled||{}).dt?" auto":"")+'" type="datetime-local" id="in-dt" data-f="dt" value="'+esc(form.dt||"")+'"></div>'+
      '<div class="f"><label for="in-exitT">Exit time</label><input class="dt" type="time" id="in-exitT" data-f="exitT" value="'+esc(form.exitT||"")+'"></div>'+
-     '<div class="f"><label for="in-instrument">Instrument</label><select id="in-instrument" data-f="instrument">'+Object.keys(INSTR).map(function(k){ return '<option'+(form.instrument===k?" selected":"")+'>'+k+'</option>'; }).join("")+'</select></div>'+
+     '<div class="f"><label for="in-instrument">Instrument</label><select id="in-instrument"'+((form.filled||{}).instrument?' class="auto"':'')+' data-f="instrument">'+Object.keys(INSTR).map(function(k){ return '<option'+(form.instrument===k?" selected":"")+'>'+k+'</option>'; }).join("")+'</select></div>'+
      '<div class="f w2"><span class="lbl">Direction</span><div class="seg" role="group" aria-label="Direction" id="dirSeg"><button type="button" data-v="long" aria-pressed="'+(form.direction==="long")+'">Long</button><button type="button" data-v="short" aria-pressed="'+(form.direction==="short")+'">Short</button></div></div>'+
-     /* only while editing: a trade logged under the wrong tab is moved from here */
-     (editing? '<div class="f w2"><span class="lbl">Logged as</span><div class="seg" role="group" aria-label="Live or backtest" id="btSeg"><button type="button" data-k="live" aria-pressed="'+!form.backtest+'">Live</button><button type="button" data-k="backtest" aria-pressed="'+!!form.backtest+'" title="Taken in replay mode. Kept out of every live number.">Backtest</button></div></div>' : '')+
+     /* only while editing: a trade logged in the wrong journal is moved from here */
+     (editing && js.length>1? '<div class="f w2"><label for="in-journalId">Journal</label><select id="in-journalId" data-f="journalId">'+js.map(function(j){ return '<option value="'+esc(j.id)+'"'+(form.journalId===j.id?" selected":"")+'>'+esc(j.name)+'</option>'; }).join("")+'</select></div>' : '')+
      '</div><div class="fgrid cols">'+
-     numIn("entry","Entry")+numIn("stop","Stop loss")+numIn("target","Target")+numIn("exit","Exit")+
+     numIn("entry","Entry")+numIn("stop","Stop loss")+numIn("target","Target")+numIn("exit",exitLabel())+
      numIn("contracts",ctrLabel(),{s:1,int:1})+
      numIn("fees","Fees $",{s:1,opt:isNum(af)?"auto":"",ph:isNum(af)?af.toFixed(2):"0"})+
      numIn("pnlOverride","Net P&L $",{opt:"auto",ph:isNum(c.calcPnl)?c.calcPnl.toFixed(2):""})+
@@ -1265,17 +1298,19 @@ function renderTrades(){
      '<div class="f" id="setupField">'+setupFieldInner()+'</div>'+
      '<div class="f"><span class="lbl">State of mind</span>'+mindSegHTML()+'</div>'+
      '</div><div class="fgrid"><div class="f" style="flex:1"><label for="in-notes">Notes</label><textarea id="in-notes" data-f="notes" rows="2">'+esc(form.notes)+'</textarea></div></div>';
-  h+='<div class="paste'+(form.shots.length>1?" many":"")+'" id="pasteZone" tabindex="0" aria-label="Screenshot, optional: paste with Ctrl+V, drop an image, or click to choose">'+shotsInner()+'<input type="file" id="fileIn" accept="image/*" multiple hidden></div>';
+  h+='<div class="paste'+(form.shots.length>1?" many":"")+'" id="pasteZone" tabindex="0" aria-label="Screenshot, optional: paste with Ctrl+V, drop an image, or click to choose">'+shotsInner()+'<input type="file" id="fileIn" accept="image/*" multiple hidden></div>'+
+     '<p class="readmsg" id="readMsg" role="status"'+(form.read?'':' hidden')+'>'+readMsgHTML()+'</p>';
   h+='<div class="results" id="results">'+resultsInner(c)+'<span class="spacer"></span><span class="formmsg" id="formMsg"></span>'+
      (editing?'<button class="btn danger" data-a="delete">Delete</button>':'<button class="btn" data-a="clear">Clear</button>')+
-     '<button class="btn primary" data-a="save" title="Ctrl Enter">'+(moving?(form.backtest?"Move to Backtest":"Move to Live"):editing?"Save changes":bt?"Save backtest":"Save trade")+'</button></div>';
+     '<button class="btn primary" data-a="save" title="Ctrl Enter">'+saveLabel(editing,moving)+'</button></div>';
   h+='</div></div></div>';
-  h+=listHTML(N, bt);
+  h+=listHTML(N);
   host.innerHTML=h;
   hydrate(host);
   autoGrow($("#in-notes"));
   refreshExportChip();
 }
+function saveLabel(editing, moving){ return moving? "Move to "+esc(journalNameOf(form.journalId)) : editing? "Save changes" : "Save trade"; }
 function shotsInner(){
   if(!form.shots.length) return '<div class="hint"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M20.5 15.5 16 11 5.5 20"/></svg><b>Screenshot</b><span>Paste, drop or tap</span></div>';
   return '<div class="thumbs">'+form.shots.map(function(s,i){
@@ -1294,6 +1329,7 @@ function resultsInner(c){
 }
 function refreshResults(){
   var c=calc(formTrade(form)), r=$("#results"); if(!r) return;
+  var xl=$('label[for="in-exit"]'), xh=exitLabel(); if(xl && xl.dataset.h!==xh){ xl.dataset.h=xh; xl.innerHTML=xh; }
   var keep=$$(".spacer, #formMsg, [data-a]", r);
   r.innerHTML=resultsInner(c); keep.forEach(function(el){ r.appendChild(el); });
   var p=$("#in-pnlOverride"); if(p) p.placeholder=isNum(c.calcPnl)? c.calcPnl.toFixed(2) : "";
@@ -1303,8 +1339,7 @@ function refreshResults(){
 /* ---------- the log table ---------- */
 function pillOutcome(c){ return c.outcome? '<span class="pill '+c.outcome+'">'+(c.outcome==="win"?"Win":c.outcome==="loss"?"Loss":"Breakeven")+'</span>' : '<span class="faint">—</span>'; }
 var COLS=[
-  /* backtests are B1, B2, … and sort by the number after the B */
-  ["num","#",1,function(t,c,N){ var v=N.get(t.id); return typeof v==="number"? v : parseInt(String(v).slice(1),10); },function(t,c,N){return N.get(t.id);}],
+  ["num","#",1,function(t,c,N){return N.get(t.id);},function(t,c,N){return N.get(t.id);}],
   ["dt","Date",0,function(t){return t.dt;},function(t){ return fmtDate((t.dt||"").slice(0,10))+'<span class="dtl">'+fmtTime(t.dt)+'</span>'; }],
   /* The day it was on, not a category. This used to read "Weekday" on four days
      out of five, which told you nothing you could act on; the day itself sorts
@@ -1346,20 +1381,20 @@ function colPickHTML(){
       return '<label class="'+(lock?"lock":"")+'"><input type="checkbox" data-col="'+c[0]+'"'+(hc[c[0]]?"":" checked")+(lock?" disabled":"")+'>'+c[1]+'</label>'; }).join("")+
     '</div></div></div>';
 }
-function listHTML(N, mt){
-  var rows= mt? btTrades() : liveTrades();
-  /* the day filter comes from a calendar, live or backtest, and only applies
-     to the log of the same one */
-  var fl=!!dayFilter && (dayFilter.mode||"live")===(mt?"backtest":"live");
+function listHTML(N){
+  var rows=journalTrades();
+  /* the day filter comes from one journal's calendar and only applies to that
+     journal's log */
+  var fl=!!dayFilter && dayFilter.journalId===openJ;
   if(fl) rows=rows.filter(function(t){ var d=t.dt&&t.dt.slice(0,10); return d && d>=dayFilter.from && d<=dayFilter.to; });
   var hc=hiddenCols(), cols=COLS.filter(function(c){ return !hc[c[0]]; });
   var col=COLS.filter(function(c){return c[0]===listSort.k;})[0]||COLS[1];
   rows.sort(function(a,b){ var p=col[3](a,calc(a),N), q=col[3](b,calc(b),N); if(p==null&&q==null) return 0; if(p==null) return 1; if(q==null) return -1; return (p<q?-1:p>q?1:0)*listSort.dir; });
   var net=0, w=0, l=0, b=0; rows.forEach(function(t){ var c=calc(t); if(isNum(c.pnl)) net+=c.pnl; if(c.outcome==="win") w++; if(c.outcome==="loss") l++; if(c.outcome==="be") b++; });
-  var h='<div class="listhead"><h3>'+(mt?"Backtest log":"Trade log")+'</h3>'+(fl?'<span class="pill setup">'+esc(dayFilter.label)+'</span><button class="btn sm" data-a="unfilter">Show all</button>':'')+
-        '<span class="sum"><b>'+rows.length+'</b> '+(mt?"backtest":"trade")+(rows.length===1?"":"s")+' · net <b class="'+(net>0.004?"go":net<-0.004?"bad":"")+'">'+fmtUSD(net,true)+'</b>'+(w+l+b?' · <b>'+w+'</b> win · <b>'+l+'</b> loss'+(b?' · <b>'+b+'</b> BE':''):'')+'</span>'+
+  var h='<div class="listhead"><h3>Trade log</h3>'+(fl?'<span class="pill setup">'+esc(dayFilter.label)+'</span><button class="btn sm" data-a="unfilter">Show all</button>':'')+
+        '<span class="sum"><b>'+rows.length+'</b> trade'+(rows.length===1?"":"s")+' · net <b class="'+(net>0.004?"go":net<-0.004?"bad":"")+'">'+fmtUSD(net,true)+'</b>'+(w+l+b?' · <b>'+w+'</b> win · <b>'+l+'</b> loss'+(b?' · <b>'+b+'</b> BE':''):'')+'</span>'+
         '<span class="spacer"></span>'+(rows.length?colPickHTML():"")+'</div>';
-  if(!rows.length) return h+'<div class="empty">'+(fl?"No trades in this range.":mt?"No backtest trades yet. Log one above as you take it in replay mode.":"No trades yet. Log the first one above.")+'</div>';
+  if(!rows.length) return h+'<div class="empty">'+(fl?"No trades in this range.":"No trades yet. Log the first one above.")+'</div>';
   h+='<div class="tablewrap"><table><thead><tr>'+cols.map(function(c){ return '<th'+(c[3]?' class="sortable'+(c[2]?" n":"")+'" data-sort="'+c[0]+'"':'')+(listSort.k===c[0]?' aria-sort="'+(listSort.dir>0?"ascending":"descending")+'"':'')+'>'+c[1]+'</th>'; }).join("")+'</tr></thead><tbody>';
   rows.forEach(function(t){ var c=calc(t); h+='<tr class="click'+(form&&form.id===t.id?" editing":"")+'"'+(c.outcome?' data-o="'+c.outcome+'"':'')+' data-id="'+esc(t.id)+'" tabindex="0">'+cols.map(function(k){ return '<td class="'+(k[2]?"n":"")+(k[0]==="notes"?" notes":"")+'"'+(k[0]==="notes"&&t.notes?' title="'+esc(t.notes)+'"':"")+'>'+k[4](t,c,N)+'</td>'; }).join("")+'</tr>'; });
   return h+'</tbody></table></div>';
@@ -1368,18 +1403,18 @@ function listHTML(N, mt){
 /* ---------- form events ---------- */
 function onFormInput(e){
   var el=e.target, f=el.dataset&&el.dataset.f; if(!f) return;
-  form.dirty=true;
+  form.dirty=true; typedField(f, el);
   if(f==="dt"||f==="notes"||f==="exitT"){ form[f]=el.value; if(f==="notes") autoGrow(el); }
+  else if(f==="journalId"){ form.journalId=el.value; var sb=$('#v-trades [data-a="save"]'); if(sb) sb.innerHTML=saveLabel(true, form.journalId!==openJ); }
   else if(f==="instrument"){ form.instrument=el.value; applyAutoSize(); }
   else { var v=parseNum(el.value); if(el.value.trim()!=="" && (v===null || (f==="fees" && v<0))){ el.classList.add("flag"); return; } el.classList.remove("flag"); if(f==="contracts"&&v!==null) v=Math.max(0,Math.round(v)); form[f]=v;
     if(f==="contracts"){ if(form.ctrAuto){ form.ctrAuto=false; refreshCtrLabel(); } }
-    else if(f==="entry"||f==="stop") applyAutoSize(); }
+    else if(f==="entry"||f==="stop"){ if(f==="entry") planFromEntry(); applyAutoSize(); } }
   refreshResults();
 }
 function refreshCtrLabel(){ var l=$('label[for="in-contracts"]'); if(l) l.innerHTML=ctrLabel(); }
 function saveTrade(){
   var msg=$("#formMsg"), ft=formTrade(form), c=calc(ft);
-  /* a backtest is a finished trade like a live one, so it needs its result too */
   var missing=[]; if(!form.dt) missing.push("date"); if(!form.direction) missing.push("direction"); if(!isNum(form.entry)) missing.push("entry"); if(!isNum(c.pnl)) missing.push("exit or P&L");
   if(missing.length){ msg.textContent="Needs "+missing.join(", ")+"."; return; }
   msg.textContent="";
@@ -1391,7 +1426,7 @@ function saveTrade(){
      picked in the form, so it stays whatever you left it as. */
   var notes=(form.notes||"").trim(), kept = existing && (existing.notes||"")===notes;
   var setup= cleanSetup(form.setup);
-  var t={id:form.id||uuid(), dt:form.dt, exitDt:ft.exitDt, instrument:form.instrument, setup:setup, mindset:MIND_LABEL[form.mindset]? form.mindset : null, direction:form.direction, backtest:!!form.backtest, entry:form.entry, stop:form.stop, target:form.target, exit:form.exit,
+  var t={id:form.id||uuid(), dt:form.dt, exitDt:ft.exitDt, instrument:form.instrument, setup:setup, mindset:MIND_LABEL[form.mindset]? form.mindset : null, direction:form.direction, journalId:journalById(form.journalId)? form.journalId : openJ, entry:form.entry, stop:form.stop, target:form.target, exit:form.exit,
          contracts:form.contracts, fees:isNum(ft.fees)&&ft.fees>0? ft.fees : null, pnlOverride:form.pnlOverride, notes:notes, createdAt: existing? existing.createdAt : now, updatedAt: now,
          aiTags: kept? (existing.aiTags||[]) : [], aiAt: kept? existing.aiAt : null,
          screenshots: form.shots.map(function(s){ return {id:s.id, w:s.w, h:s.h, bytes:s.bytes, at:s.at}; })};
@@ -1405,8 +1440,8 @@ function saveTrade(){
     if(cloudOn()) syncNow();
     fresh.forEach(function(s){ urlCache.set(s.id, s.url); });
     S.trades.set(t.id,t); var n=numbers().get(t.id);
-    var moved=!!existing && isBT(existing)!==t.backtest;
-    form=blankForm(); renderTrades(); toast((moved?"Moved to "+(t.backtest?"Backtest":"Live")+" as #"+n : existing?"Trade #"+n+" updated" : t.backtest?"Backtest #"+n+" saved" : "Trade #"+n+" saved")+" · "+fmtUSD(calc(t).pnl,true));
+    var moved=!!existing && existing.journalId!==t.journalId;
+    form=blankForm(); renderTrades(); toast((moved?"Moved to "+journalNameOf(t.journalId)+" as #"+n : existing?"Trade #"+n+" updated" : "Trade #"+n+" saved")+" · "+fmtUSD(calc(t).pnl,true));
     $("#pasteZone").focus();
   }).catch(function(){});
 }
@@ -1432,13 +1467,93 @@ function deleteTrade(id){
 }
 function addShots(files){
   if(!form) form=blankForm();
+  var into=form;   /* where it was dropped, even if you switch journals before it is ready */
   files.forEach(function(f){
     compressImage(f).then(function(r){
-      form.shots.push({id:uuid(), blob:r.blob, url:URL.createObjectURL(r.blob), w:r.w, h:r.h, bytes:r.bytes, at:Date.now()}); form.dirty=true;
+      /* the original goes along for the reader: the stored copy is shrunk, and
+         a price is measured off this picture to the pixel */
+      var shot={id:uuid(), blob:r.blob, file:f, url:URL.createObjectURL(r.blob), w:r.w, h:r.h, bytes:r.bytes, at:Date.now()};
+      into.shots.push(shot); into.dirty=true; fillFromShot(into, shot);
+      if(form!==into) return;
       var z=$("#pasteZone"); if(z){ z.className="paste"+(form.shots.length>1?" many":""); var fi=$("#fileIn"); z.innerHTML=shotsInner(); z.appendChild(fi); hydrate(z); }
       toast("Screenshot added · "+r.w+"×"+r.h+" · "+Math.round(r.bytes/1024)+" KB");
     }).catch(function(e){ toast("Screenshot not added: "+(e.message||e), true); });
   });
+}
+/* ---------- filling the form from a screenshot ----------
+   readShot() (below) hands back what the DeepCharts position box says. It goes
+   into fields you have not touched; anything you typed stays. What it filled is
+   edged in amber until you type over it or save. The exit is never filled: the
+   box is the plan, and how the trade ended is yours to say. */
+var FILL_NAMES={direction:"direction", instrument:"instrument", entry:"entry", stop:"stop", target:"target", contracts:"contracts", dt:"entry time"};
+function typedField(k, el){
+  (form.touched||(form.touched={}))[k]=1;
+  if(form.filled) delete form.filled[k];
+  if(el) el.classList.remove("auto");
+}
+/* most trades end at one or the other, so each is one tap */
+function exitLabel(){
+  var at=["target","stop"].filter(function(k){ return isNum(form[k]); });
+  return "Exit"+(at.length? ' <span class="opt">'+at.map(function(k){ return '<button type="button" class="linkbtn" data-a="exitat" data-at="'+k+'" title="It closed at the '+k+'">'+k+'</button>'; }).join(" · ")+'</span>' : '');
+}
+function showField(k){
+  if(k==="direction"){ $$("#dirSeg button").forEach(function(b){ b.setAttribute("aria-pressed", b.dataset.v===form.direction); }); return; }
+  var el=$("#in-"+k); if(!el) return;
+  el.value= form[k]==null? "" : String(form[k]); el.classList.remove("flag"); el.classList.toggle("auto", !!(form.filled||{})[k]);
+}
+function readMsgHTML(){
+  var r=form.read; if(!r) return "";
+  if(r.busy) return '<span class="dots">Reading the screenshot</span>';
+  return (r.got.length? '<b>Filled in '+esc(r.got.join(", "))+'. Check before saving.</b> ' : '')+esc(r.notes.map(function(n){ return /[.!?]$/.test(n)? n : n+"."; }).join(" "))+
+    (form.shots.some(function(s){ return s.file; })? ' <button type="button" class="linkbtn" data-a="reread">Read again</button>' : '');
+}
+function refreshRead(f){ var p=$("#readMsg"); if(form!==f || !p) return; p.hidden=!f.read; p.innerHTML=readMsgHTML(); }
+/* A box whose prices could not be measured still gives its distances in ticks,
+   so typing the entry is enough to place the stop and the target. */
+function planFromEntry(){
+  var p=form.plan, I=INSTR[form.instrument]||INSTR.MGC, sg=form.direction==="long"?1:form.direction==="short"?-1:0;
+  if(!p || !sg || !isNum(form.entry)) return;
+  [["stop",isNum(p.stopTicks)? -p.stopTicks : null],["target",p.targetTicks]].forEach(function(x){
+    if(!isNum(x[1]) || (form.touched||{})[x[0]] || (form.id && !(form.filled||{})[x[0]] && form[x[0]]!=null)) return;
+    form[x[0]]=round(form.entry+sg*x[1]*I.tick,4); (form.filled||(form.filled={}))[x[0]]=1; showField(x[0]);
+  });
+}
+function fillFromShot(f, shot, again){
+  if(!SHOT_ON || !shot.file || (f.read && f.read.busy && again)) return;
+  /* one at a time, and the first picture with a position box on it settles it */
+  f.queue=(f.queue||Promise.resolve()).then(function(){
+    if((!again && f.read && f.read.ok) || f.shots.indexOf(shot)<0) return;
+    var why=aiWhyNot(); if(why){ f.read={got:[], notes:["Screenshot not read. "+why]}; refreshRead(f); return; }
+    f.read={busy:1, got:[], notes:[]}; refreshRead(f);
+    return readShot(shot.file).then(function(res){
+      if(f.shots.indexOf(shot)<0){ f.read=null; refreshRead(f); return; }   /* taken off while it was being read */
+      applyShot(f, res);
+    }).catch(function(e){ f.read={got:[], notes:["Screenshot not read. "+((e&&e.message)||e)]}; refreshRead(f); });
+  });
+}
+function applyShot(f, res){
+  var x=res.fields||{}, raw=res.raw||{}, got=[], touched=f.touched||(f.touched={}), filled=f.filled||(f.filled={});
+  /* on a trade already logged, only what is blank or came from a screenshot */
+  function free(k){ return !touched[k] && (!f.id || f[k]==null || !!filled[k]); }
+  function put(k,v){ if(v==null || !free(k)) return; f[k]=v; filled[k]=1; got.push(FILL_NAMES[k]); }
+  if(res.ok){
+    put("direction", x.direction); put("instrument", x.instrument);
+    put("entry", x.entry); put("stop", x.stop); put("target", x.target);
+    if(x.contracts!=null && free("contracts")){ put("contracts", x.contracts); f.ctrAuto=false; }
+    /* The chart gives a clock time and no date. The day in the form stands,
+       unless that would put the entry in the future. */
+    if(x.time && !f.id && ISO_DT.test(f.dt||"")){
+      var d=f.dt.slice(0,10), now=nowDt(); if(d===now.slice(0,10) && x.time>now.slice(11,16)) d=addDays(d,-1);
+      put("dt", d+"T"+x.time);
+    }
+    f.plan= x.entry==null && (isNum(raw.stopTicks)||isNum(raw.targetTicks))? {stopTicks:raw.stopTicks, targetTicks:raw.targetTicks} : null;
+    if(got.length) f.dirty=true;
+  }
+  f.read={ok:!!res.ok, got:got, notes:(res.ok? [] : [res.error||"No position box found."]).concat(res.notes||[])};
+  if(form!==f || !$("#in-entry")) return;
+  if(f.plan) planFromEntry();
+  Object.keys(FILL_NAMES).forEach(showField);
+  refreshCtrLabel(); refreshResults(); refreshRead(f);
 }
 function imagesFrom(dt){
   var out=[]; if(!dt) return out;
@@ -1446,14 +1561,13 @@ function imagesFrom(dt){
   if(!out.length && dt.items) for(var j=0;j<dt.items.length;j++){ var it=dt.items[j]; if(it.kind==="file"&&/^image\//.test(it.type)){ var f=it.getAsFile(); if(f) out.push(f); } }
   return out;
 }
-/* A live trade is edited under Live and a backtest under Backtest, so the form
-   it lands in — and the one that may be holding unsaved typing — is that
-   mode's. It also takes you to Trades in that mode when Edit is pressed from
-   a calendar. */
+/* A trade is edited in its own journal, so the form it lands in — and the one
+   that may be holding unsaved typing — is that journal's. It also takes you to
+   Trades when Edit is pressed from a calendar. */
 function editTrade(id){
   var t=S.trades.get(id); if(!t) return;
-  var m=isBT(t)?"backtest":"live", cur= m===formMode? form : forms[m];
-  var go=function(){ if(mode!==m) setMode(m, true); if(curTab!=="trades") showTab("trades"); form=formFromTrade(t); renderTrades(); window.scrollTo({top:0,behavior:"instant"}); var el=$("#in-exit"); if(el) el.focus({preventScroll:true}); };
+  var j=t.journalId, cur= j===openJ? form : forms[j];
+  var go=function(){ if(j!==openJ) openJournal(j, true); if(curTab!=="trades") showTab("trades"); form=formFromTrade(t); renderTrades(); window.scrollTo({top:0,behavior:"instant"}); var el=$("#in-exit"); if(el) el.focus({preventScroll:true}); };
   if(cur && cur.dirty && cur.id!==id) confirmBox("Discard the trade you're entering?", "It hasn't been saved.", "Discard").then(function(ok){ if(ok) go(); }); else go();
 }
 /* Clicking a logged trade opens this: everything about it, read-only, with the
@@ -1464,7 +1578,6 @@ function viewTrade(id){
   var c=calc(t), n=numbers().get(t.id), shots=t.screenshots||[];
   function kv(k,v){ return '<div><span class="k">'+k+'</span><span class="v">'+v+'</span></div>'; }
   var head='<div class="vwhead"><h3>Trade #'+n+'</h3>'+
-    (isBT(t)?'<span class="pill bt" title="Taken in replay mode. Kept out of every live number.">Backtest</span>':'')+
     dirPill(t.direction)+
     setupPill(t.setup)+
     mindPill(t.mindset)+
@@ -1506,8 +1619,7 @@ function bindTrades(){
   });
   v.addEventListener("click", function(e){
     var rm=e.target.closest("[data-rm]"); if(rm){ e.stopPropagation(); var s=form.shots.splice(+rm.dataset.rm,1)[0]; if(s && !s.blob) form.removed.push(s.id); form.dirty=true; var z=$("#pasteZone"), fi=$("#fileIn"); z.className="paste"+(form.shots.length>1?" many":""); z.innerHTML=shotsInner(); z.appendChild(fi); hydrate(z); return; }
-    var ms=e.target.closest("#btSeg button"); if(ms){ form.backtest=ms.dataset.k==="backtest"; form.dirty=true; renderTrades(); return; }
-    var dir=e.target.closest("#dirSeg button"); if(dir){ form.direction=dir.dataset.v; form.dirty=true; $$("#dirSeg button").forEach(function(b){ b.setAttribute("aria-pressed", b===dir); }); refreshResults(); return; }
+    var dir=e.target.closest("#dirSeg button"); if(dir){ form.direction=dir.dataset.v; form.dirty=true; typedField("direction"); planFromEntry(); $$("#dirSeg button").forEach(function(b){ b.setAttribute("aria-pressed", b===dir); }); refreshResults(); return; }
     var srm=e.target.closest("[data-setup-rm]"); if(srm){ removeSetup(srm.dataset.setupRm); return; }
     var su=e.target.closest("#setupSeg [data-setup]"); if(su){ var k=su.dataset.setup; form.setup= form.setup===k? null : k; form.dirty=true;
       $$("#setupSeg [data-setup]").forEach(function(b){ b.setAttribute("aria-pressed", b.dataset.setup===form.setup); });
@@ -1521,6 +1633,8 @@ function bindTrades(){
       else if(act==="delete") deleteTrade();
       else if(act==="unfilter"){ dayFilter=null; renderTrades(); }
       else if(act==="ctrauto"){ form.ctrAuto=true; applyAutoSize(); refreshCtrLabel(); refreshResults(); }
+      else if(act==="exitat"){ e.preventDefault(); form.exit=form[a.dataset.at]; form.dirty=true; showField("exit"); refreshResults(); }
+      else if(act==="reread"){ var last=form.shots.filter(function(s){ return s.file; }).slice(-1)[0]; if(last) fillFromShot(form, last, true); }
       else if(act==="setupadd") addSetupFromBox();
       else if(act==="setupedit"){ setupEdit=!setupEdit; refreshSetupField(); }
       else if(act==="cols"){ colsOpen=!colsOpen; renderTrades(); }
@@ -1555,12 +1669,385 @@ function bindTrades(){
 }
 
 /* ======================================================================
+   SCREENSHOT READER — a DeepCharts position box, turned into a trade
+
+   DeepCharts prints no entry, stop or target price: its three labels give
+   only dollars, ticks, size and R:R. So the work is split. This file measures
+   the box and the price scale to the pixel, and the edge function has a vision
+   model transcribe the few bits of text that measuring needs (action "shot").
+   The model is never asked where anything is or what a price might be.
+
+   Everything it sends back is a string from outside and is parsed strictly;
+   what can't be confirmed is left null for you to type. It never fills in an
+   exit or a result: the box is the plan, not what happened.
+   ====================================================================== */
+var SHOT_MAX_PX=16000000, SHOT_AXIS_ROWS=12, SHOT_TIME_ROWS=8, SHOT_KEYS="ABCDEFGHIJKL";
+
+function shotLoad(file){
+  return new Promise(function(res,rej){
+    var url=URL.createObjectURL(file), img=new Image();
+    img.onload=function(){
+      var w=img.naturalWidth, h=img.naturalHeight, sc=Math.min(1,Math.sqrt(SHOT_MAX_PX/Math.max(1,w*h)));
+      var c=document.createElement("canvas"); c.width=Math.max(1,Math.round(w*sc)); c.height=Math.max(1,Math.round(h*sc));
+      var g=c.getContext("2d",{willReadFrequently:true}); g.drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(url);
+      try{ res({canvas:c, w:c.width, h:c.height, d:g.getImageData(0,0,c.width,c.height).data}); }catch(e){ rej(e); }
+    };
+    img.onerror=function(){ URL.revokeObjectURL(url); rej(new Error("That isn't a readable image")); };
+    img.src=url;
+  });
+}
+
+/* The flat colours in the picture, commonest first: [{r,g,b,n}]. Counted in
+   coarse bins and then averaged, so JPEG noise doesn't split one fill in two. */
+function shotColours(im){
+  var d=im.d, n=new Uint32Array(32768), R=new Float64Array(32768), G=new Float64Array(32768), B=new Float64Array(32768), i, k;
+  for(i=0;i<d.length;i+=4){ k=(d[i]>>3)<<10|(d[i+1]>>3)<<5|(d[i+2]>>3); n[k]++; R[k]+=d[i]; G[k]+=d[i+1]; B[k]+=d[i+2]; }
+  var ks=[]; for(k=0;k<32768;k++) if(n[k]>im.w*im.h*0.0006) ks.push(k);
+  ks.sort(function(a,b){ return n[b]-n[a]; });
+  var out=[];
+  ks.forEach(function(k){
+    var c={r:R[k]/n[k], g:G[k]/n[k], b:B[k]/n[k], n:n[k]};
+    if(!out.some(function(o){ return shotFar(o,c)<=9; })) out.push(c);
+  });
+  return out.slice(0,24);
+}
+function shotFar(a,b){ return Math.max(Math.abs(a.r-b.r),Math.abs(a.g-b.g),Math.abs(a.b-b.b)); }
+
+/* Longest stretch of `a` at or above `min`, bridging gaps of up to `gap`.
+   Runs under three are ignored: where a candle or a label meets the background
+   there's a one-pixel blend that can be exactly the colour of a zone. */
+function shotSpan(a, min, gap){
+  var best=null, cur=null, s=-1;
+  for(var i=0;i<=a.length;i++){
+    if(i<a.length && a[i]>=min){ if(s<0) s=i; continue; }
+    if(s>=0 && i-s>=3){ if(cur && s-cur[1]-1<=gap) cur[1]=i-1; else cur=[s,i-1]; if(!best || cur[1]-cur[0]>best[1]-best[0]) best=cur; }
+    s=-1;
+  }
+  return best;
+}
+/* The biggest rectangle filled with one colour, or null if that colour isn't
+   one. Candles and the entry label can hide most of a small zone, so an edge
+   only needs a tenth of its length showing, and hidden stretches are bridged;
+   it's having a partner with the same edges that makes it a position box. */
+function shotRect(im, c, tol){
+  var w=im.w, h=im.h, d=im.d, m=new Uint8Array(w*h), cols=new Float64Array(w), rows=new Float64Array(h), x, y, i=0, p=0;
+  for(y=0;y<h;y++) for(x=0;x<w;x++,i++,p+=4)
+    if(Math.abs(d[p]-c.r)<=tol && Math.abs(d[p+1]-c.g)<=tol && Math.abs(d[p+2]-c.b)<=tol){ m[i]=1; cols[x]++; rows[y]++; }
+  var gx=Math.max(8,Math.round(w*0.03)), gy=Math.max(4,Math.round(h*0.03)), X=[0,w-1], Y=null;
+  /* start from the rows that hold the most, or specks elsewhere set the bar */
+  for(var pass=0;pass<3;pass++){
+    var top=0; for(y=0;y<h;y++) if(rows[y]>top) top=rows[y];
+    if(top<8) return null;
+    Y=shotSpan(rows, Math.max(3,top*(pass?0.12:0.35)), gy); if(!Y || Y[1]-Y[0]<2) return null;
+    cols.fill(0); for(y=Y[0];y<=Y[1];y++) for(x=0;x<w;x++) cols[x]+=m[y*w+x];
+    top=0; for(x=0;x<w;x++) if(cols[x]>top) top=cols[x];
+    X=shotSpan(cols, Math.max(2,top*0.12), gx); if(!X || X[1]-X[0]<18) return null;
+    rows.fill(0); for(y=0;y<h;y++) for(x=X[0];x<=X[1];x++) rows[y]+=m[y*w+x];
+  }
+  var n=0; for(y=Y[0];y<=Y[1];y++) for(x=X[0];x<=X[1];x++) n+=m[y*w+x];
+  var area=(X[1]-X[0]+1)*(Y[1]-Y[0]+1);
+  return n/area<0.25? null : {x0:X[0], x1:X[1], y0:Y[0], y1:Y[1], area:area, c:c};
+}
+/* The position box: two tinted fills, one on top of the other, same left and
+   right edge. Returns the y of its three lines, or null. */
+function shotBox(im){ return shotBoxAt(im,11)||shotBoxAt(im,20); }   /* the second try is for a heavily compressed picture */
+function shotBoxAt(im, loose){
+  var cs=shotColours(im); if(!cs.length) return null;
+  var bg=cs[0], rects=[];
+  cs.slice(1).forEach(function(c){
+    if(shotFar(c,bg)<14) return;
+    var r=shotRect(im,c,loose); if(r) rects.push(r);
+  });
+  var best=null, pairs=[];
+  rects.forEach(function(a){ rects.forEach(function(b){
+    if(a===b) return;
+    var tol=Math.max(4,(a.x1-a.x0)*0.02), gap=b.y0-a.y1;
+    if(Math.abs(a.x0-b.x0)>tol || Math.abs(a.x1-b.x1)>tol || gap<0 || gap>Math.max(9,im.h*0.012)) return;
+    /* greys are toolbars and panels; a position box is coloured */
+    function chroma(c){ return Math.max(c.r,c.g,c.b)-Math.min(c.r,c.g,c.b); }
+    if(Math.max(chroma(a.c),chroma(b.c))<18) return;
+    pairs.push([a,b]);
+    if(!best || a.area+b.area>best.area) best={a:a, b:b, area:a.area+b.area};
+  }); });
+  if(!best) return null;
+  var A=best.a, B=best.b, x0=(A.x0+B.x0)/2-0.5, x1=(A.x1+B.x1)/2;
+  /* Each price is a dashed line on the edge of a fill, so its rows are the
+     ones that are neither fill nor background. Weighted, for a line that lands
+     between two pixels. With no visible line the fill's own edge is the price. */
+  function line(from, to, edge){
+    var s=0, sy=0, d=im.d, xa=Math.ceil(x0+(x1-x0)*0.05), xb=Math.floor(x0+(x1-x0)*0.97);
+    for(var y=Math.max(0,from); y<=Math.min(im.h-1,to); y++){
+      var n=0; for(var x=xa;x<=xb;x++){ var p=(y*im.w+x)*4, q={r:d[p],g:d[p+1],b:d[p+2]}; if(shotFar(q,bg)>24 && shotFar(q,A.c)>24 && shotFar(q,B.c)>24) n++; }
+      n/=(xb-xa+1); if(n>=0.3){ s+=n; sy+=n*y; }
+    }
+    return s? sy/s : edge;
+  }
+  return {x0:x0, x1:x1, top:line(A.y0-5,A.y0+2,A.y0-0.5), mid:line(A.y1-1,B.y0+1,(A.y1+B.y0)/2), bot:line(B.y1-2,B.y1+5,B.y1+0.5), bg:bg, more:pairs.some(function(q){ return q[0].x1<A.x0 || q[0].x0>A.x1 || q[1].y1<A.y0 || q[0].y0>B.y1; })};
+}
+
+/* Pieces of text, as boxes: anything that stands out from the background,
+   joined across gaps of up to `gap` pixels so a number is one piece. */
+function shotBlobs(im, bg, gap, X0, Y0, X1, Y1){
+  var d=im.d, w=im.w, L=0.3*bg.r+0.59*bg.g+0.11*bg.b, runs=[], par=[], prev=[], x, y;
+  function find(i){ while(par[i]!==i){ par[i]=par[par[i]]; i=par[i]; } return i; }
+  for(y=Y0;y<Y1;y++){
+    var cur=[], s=-1, last=-1;
+    for(x=X0;x<=X1;x++){
+      var on=false; if(x<X1){ var p=(y*w+x)*4; on=Math.abs(0.3*d[p]+0.59*d[p+1]+0.11*d[p+2]-L)>75; }
+      if(on){ if(s<0) s=x; last=x; }
+      else if(s>=0 && (x===X1 || x-last>gap)){ var id=runs.length; runs.push([s,last,y]); par.push(id); cur.push(id); s=-1; }
+    }
+    var i=0, j=0;
+    while(i<cur.length && j<prev.length){ var a=runs[cur[i]], b=runs[prev[j]];
+      if(a[0]<=b[1]+1 && b[0]<=a[1]+1) par[find(cur[i])]=find(prev[j]);
+      if(a[1]<b[1]) i++; else j++; }
+    prev=cur;
+  }
+  var by={}, out=[];
+  runs.forEach(function(r,i){ var k=find(i), o=by[k]; if(!o){ o=by[k]={x0:r[0],x1:r[1],y0:r[2],y1:r[2]}; out.push(o); }
+    if(r[0]<o.x0) o.x0=r[0]; if(r[1]>o.x1) o.x1=r[1]; if(r[2]<o.y0) o.y0=r[2]; if(r[2]>o.y1) o.y1=r[2]; });
+  out.forEach(function(o){ o.w=o.x1-o.x0+1; o.h=o.y1-o.y0+1; o.x=(o.x0+o.x1)/2; o.y=(o.y0+o.y1)/2; });
+  return out;
+}
+/* Evenly spaced members of a row or column of labels: position = p0 + k*s.
+   Starts from the pair nearest `near`, walks both ways and stops at the second
+   label in a row that's off the grid, which is where another pane begins. */
+function shotLattice(list, key, near, minGap){
+  var a=list.slice().sort(function(p,q){ return p[key]-q[key]; }), best=null;
+  for(var i=0;i+1<a.length;i++){
+    var s=a[i+1][key]-a[i][key]; if(s<minGap) continue;
+    var tol=Math.max(1.6,s*0.035), got=[{k:0,b:a[i]},{k:1,b:a[i+1]}];
+    [1,-1].forEach(function(dir){
+      var lk=dir>0?1:0, lp=a[dir>0?i+1:i][key], step=s, miss=0;
+      for(var j=dir>0?i+2:i-1; j>=0&&j<a.length&&miss<2; j+=dir){
+        var g=(a[j][key]-lp)*dir, n=Math.round(g/step);
+        if(n>=1 && n<=4 && Math.abs(g-n*step)<=tol*Math.sqrt(n)){ lk+=dir*n; lp=a[j][key]; got.push({k:lk,b:a[j]}); miss=0; }
+        else miss++;
+      }
+    });
+    if(got.length<4) continue;
+    var n=got.length, mk=0, mp=0, u=0, v=0; got.forEach(function(q){ mk+=q.k/n; mp+=q.b[key]/n; });
+    got.forEach(function(q){ u+=(q.k-mk)*(q.b[key]-mp); v+=(q.k-mk)*(q.k-mk); });
+    var S=u/v, P=mp-S*mk, off=Math.min.apply(null,got.map(function(q){ return Math.abs(q.b[key]-near); }));
+    if(off>S*4) continue;
+    if(!best || got.length>best.items.length) best={p0:P, s:S, items:got.sort(function(p,q){ return p.k-q.k; })};
+  }
+  return best;
+}
+function shotMedian(a){ a=a.slice().sort(function(x,y){ return x-y; }); return a[a.length>>1]; }
+/* Labels that share an edge (or a row) and a height, as groups. */
+function shotGroups(blobs, pos, tolOf){
+  return blobs.map(function(o){ return blobs.filter(function(q){ return Math.abs(q[pos]-o[pos])<=tolOf(o) && Math.abs(q.h-o.h)<=Math.max(1,o.h*0.2); }); });
+}
+function shotPriceAxis(im, box){
+  var near=box.mid, x0=Math.floor(box.x1)+2, best=null;
+  [3,5,8].forEach(function(gap){
+    if(best) return;
+    /* a price is wider than it is tall; the toolbar's icons are square */
+    var bl=shotBlobs(im,box.bg,gap,Math.min(x0,im.w-1),0,im.w,im.h).filter(function(o){ return o.h>=5 && o.h<=40 && o.w>=o.h*1.7 && o.w<=o.h*9; });
+    ["x0","x1"].forEach(function(edge){
+      shotGroups(bl,edge,function(o){ return Math.max(2,o.h*0.35); }).forEach(function(g){
+        if(g.length<4) return;
+        var wm=shotMedian(g.map(function(o){ return o.w; }));
+        var L=shotLattice(g.filter(function(o){ return Math.abs(o.w-wm)<=wm*0.35; }),"y",near,o2(g)*1.3); if(!L) return;
+        L.x=shotMedian(L.items.map(function(q){ return q.b.x0; })); L.h=o2(g);
+        /* the axis nearest the box is its own; one further right is another chart's */
+        if(!best || L.x<best.x-L.h*3 || (Math.abs(L.x-best.x)<=L.h*3 && L.items.length>best.items.length)) best=L;
+      });
+    });
+  });
+  function o2(g){ return shotMedian(g.map(function(o){ return o.h; })); }
+  return best;
+}
+function shotTimeAxis(im, box, h){
+  var best=null;
+  [Math.max(2,Math.round(h*0.35)),Math.max(3,Math.round(h*0.6))].forEach(function(gap){
+    var bl=shotBlobs(im,box.bg,gap,0,Math.min(im.h-1,Math.floor(box.bot)),im.w,im.h).filter(function(o){ return o.h>=h*0.7 && o.h<=h*1.4 && o.w>=h*2.2 && o.w<=h*6.5; });
+    shotGroups(bl,"y",function(){ return Math.max(1.5,h*0.2); }).forEach(function(g){
+      if(g.length<4) return;
+      var wm=shotMedian(g.map(function(o){ return o.w; }));
+      var L=shotLattice(g.filter(function(o){ return Math.abs(o.w-wm)<=wm*0.2; }),"x",box.x0,h*3);
+      if(L && (!best || L.items.length>best.items.length)) best=L;
+    });
+  });
+  return best;
+}
+function shotNearest(L, key, at, max){
+  return L.items.slice().sort(function(a,b){ return Math.abs(a.b[key]-at)-Math.abs(b.b[key]-at); }).slice(0,max).sort(function(a,b){ return a.k-b.k; });
+}
+
+/* Two enlarged sheets, so the model reads big text and nothing else: the
+   header and the three labels on one, lettered scale rows on the other. */
+function shotSheets(im, box, axis, rows, times){
+  var h=axis? axis.h : Math.max(8,Math.round(im.h/150)), f=Math.max(1,Math.min(5,30/h)), P=12;
+  function sheet(parts, wide){
+    var W=wide, H=P; parts.forEach(function(p){ W=Math.max(W,p.x+p.w*f+P); }); parts.forEach(function(p){ H=Math.max(H,p.y+p.h*f+P); });
+    var c=document.createElement("canvas"); c.width=Math.ceil(W); c.height=Math.ceil(H);
+    var g=c.getContext("2d"); g.fillStyle="#000"; g.fillRect(0,0,c.width,c.height); g.imageSmoothingEnabled=true; g.imageSmoothingQuality="high";
+    parts.forEach(function(p){
+      if(p.text){ g.fillStyle="#FFD400"; g.font="bold 24px sans-serif"; g.textBaseline="middle"; g.fillText(p.text,p.tx,p.ty); }
+      if(p.w) g.drawImage(im.canvas,p.sx,p.sy,p.w,p.h,p.x,p.y,p.w*f,p.h*f);
+    });
+    return c.toDataURL("image/jpeg",0.9);
+  }
+  function clip(x,y,w,ht){ x=Math.max(0,Math.floor(x)); y=Math.max(0,Math.floor(y)); return {sx:x, sy:y, w:Math.max(1,Math.min(im.w-x,Math.ceil(w))), h:Math.max(1,Math.min(im.h-y,Math.ceil(ht)))}; }
+  var one=[], y=P;
+  function head(t){ one.push({text:t, tx:P, ty:y+14, x:P, y:y, w:0, h:0}); y+=34; }
+  head("HEADER");
+  var hx=P, row=0;
+  shotBlobs(im,box.bg,Math.round(h*1.1),0,0,im.w,Math.min(im.h,Math.round(h*8))).filter(function(o){ return o.h>=h*0.7 && o.h<=h*1.8 && o.w>=h*3 && o.w<=h*14; })
+    .sort(function(a,b){ return b.w-a.w; }).slice(0,8).sort(function(a,b){ return a.x-b.x; }).forEach(function(o){
+      var q=clip(o.x0-h*0.5,o.y0-h*0.4,o.w+h,o.h+h*0.8);
+      if(hx+q.w*f>1240){ hx=P; y+=row+8; row=0; }
+      q.x=hx; q.y=y; one.push(q); hx+=q.w*f+18; row=Math.max(row,q.h*f);
+    });
+  y+=row+14;
+  var bw=Math.max(h*16, Math.min(box.x1-box.x0+h*2, h*45));
+  [["TOP",box.top],["MIDDLE",box.mid],["BOTTOM",box.bot]].forEach(function(r){
+    head(r[0]); var q=clip(box.x0-h*0.6, r[1]-h*2.8, bw, h*5.6); q.x=P; q.y=y; one.push(q); y+=q.h*f+14;
+  });
+  var two=[], y2=P, wmax=0;
+  function lettered(list, x, t){
+    /* one width for the whole column: a digit that came loose from its number must not be cropped off */
+    var ww=0, xl=Infinity, xr=0; list.forEach(function(q){ ww=Math.max(ww,q.b.w); xl=Math.min(xl,q.b.x0); xr=Math.max(xr,q.b.x1); });
+    var yy=P; list.forEach(function(q,i){ var c=t? clip(q.b.x-ww/2-h*0.6,q.b.y0-h*0.35,ww+h*1.2,q.b.h+h*0.7) : clip(xl-h*0.5,q.b.y0-h*0.35,xr-xl+1+h,q.b.h+h*0.7); c.x=x+44; c.y=yy; c.text=t? t+(i+1) : SHOT_KEYS.charAt(i); c.tx=x; c.ty=yy+c.h*f/2; two.push(c); yy+=c.h*f+16; wmax=Math.max(wmax,c.x+c.w*f); });
+  }
+  lettered(rows,P,""); var x2=wmax+60; lettered(times,rows.length?x2:P,"T");
+  return {labels:sheet(one,400), axis:two.length? sheet(two,200) : null};
+}
+
+/* ---------- parsing what came back ---------- */
+function shotStr(v){ return typeof v==="string"? v.replace(/[\u2212\u2013\u2014]/g,"-").replace(/\s+/g," ").trim().slice(0,80) : ""; }
+function shotNum(s){
+  s=String(s==null?"":s).replace(/\s/g,"");
+  if(/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) s=s.replace(/,/g,""); else if(/^-?\d+,\d{1,2}$/.test(s)) s=s.replace(",",".");
+  return /^-?\d+(\.\d+)?$/.test(s)? Number(s) : null;
+}
+/* "214.40$ | 40 ticks" */
+function shotEdge(v){
+  var s=shotStr(v), m=/(-)?\s*\$?\s*(-?[\d.,]*\d)\s*\$/.exec(s)||/(-)?\s*\$\s*(-?[\d.,]*\d)/.exec(s), t=/([\d.,]*\d)\s*ticks?\b/i.exec(s);
+  var usd=m? shotNum(m[2]) : null; if(usd!==null && m[1] && usd>0) usd=-usd;
+  var tk=t? shotNum(t[1]) : null; if(!(tk>0 && tk<100000)) tk=null;
+  return {usd:usd, ticks:tk};
+}
+/* "BUY 5.36 | R:R 1.43" */
+function shotMid(v){
+  var s=shotStr(v), m=/\b(BUY|SELL|LONG|SHORT)\b/i.exec(s), q=/\b(?:BUY|SELL|LONG|SHORT)\s+([\d.,]*\d)/i.exec(s), r=/R\s*[:\/]?\s*R\s*:?\s*([\d.,]*\d)/i.exec(s);
+  var qty=q? shotNum(q[1]) : null, rr=r? shotNum(r[1]) : null;
+  return {dir:m? (/BUY|LONG/i.test(m[1])?"long":"short") : null, qty:qty>0? qty : null, rr:rr>0? rr : null};
+}
+/* value = a + b*k through the labels that agree; a misread one is outvoted */
+function shotFit(pts){
+  var best=null;
+  for(var i=0;i<pts.length;i++) for(var j=i+1;j<pts.length;j++){
+    var b=(pts[j].v-pts[i].v)/(pts[j].k-pts[i].k); if(!(b<0)) continue;
+    var a=pts[i].v-b*pts[i].k, n=pts.filter(function(p){ return Math.abs(p.v-a-b*p.k)<=Math.abs(b)*0.02+1e-6; }).length;
+    if(!best || n>best.n) best={a:a,b:b,n:n};
+  }
+  return best && best.n>=3 && best.n>=pts.length*0.6? best : null;
+}
+function shotClock(s){ var m=/^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(shotStr(s)); return m && +m[1]<24 && +m[2]<60? +m[1]*60+(+m[2]) : null; }
+/* Minutes at position kx on the time scale. The labels either side have to
+   agree on the pace, because a session break makes the scale jump. */
+function shotTimeAt(pts, kx){
+  var steps={}, d=0, top=0, i;
+  for(i=0;i+1<pts.length;i++){ var dk=pts[i+1].k-pts[i].k, dv=((pts[i+1].v-pts[i].v)%1440+1440)%1440; if(!dv||dv%dk) continue; var s=dv/dk; steps[s]=(steps[s]||0)+1; if(steps[s]>top){ top=steps[s]; d=s; } }
+  if(!d||top<2) return null;
+  var near=pts.filter(function(p){ return p.k>=Math.floor(kx)-1 && p.k<=Math.ceil(kx)+1; });
+  var after=pts.some(function(p){ return p.k>=kx; }), before=pts.some(function(p){ return p.k<=kx; });
+  if(!after || !before){ near=pts.slice().sort(function(a,b){ return Math.abs(a.k-kx)-Math.abs(b.k-kx); }).slice(0,3); if(!near.length || Math.abs(near[0].k-kx)>4) return null; }
+  function at(p){ return p.v+(kx-p.k)*d; }
+  function same(a,b){ var q=Math.abs(at(a)-at(b))%1440; return Math.min(q,1440-q)<0.01; }
+  var ok=null; near.forEach(function(p){ var g=near.filter(function(q){ return same(p,q); }); if(!ok||g.length>ok.length) ok=g; });
+  if(!ok || ok.length<2 || ok.length<near.length*0.6) return null;
+  if(after && before && !(ok.some(function(p){ return p.k<=kx; }) && ok.some(function(p){ return p.k>=kx; }))) return null;
+  return ((Math.round(at(ok[0]))%1440)+1440)%1440;
+}
+
+/* Measurements + transcription -> the trade. No I/O, so it can be tested. */
+function shotCombine(box, axis, rows, time, times, reply){
+  reply=reply&&typeof reply==="object"? reply : {};
+  var notes=[], F={direction:null,instrument:null,entry:null,stop:null,target:null,contracts:null,time:null};
+  var top=shotEdge(reply.top), bot=shotEdge(reply.bottom), mid=shotMid(reply.middle), symbol=shotStr(reply.symbol).slice(0,24)||null;
+  /* which side is the target: BUY/SELL says, and so does the minus sign */
+  var up=function(e){ return e.usd===null||e.usd===0? 0 : e.usd>0? 1 : -1; }, sign=up(top)&&up(bot)? (up(top)===-up(bot)? up(top) : 0) : up(top)||-up(bot);
+  var bySign=sign>0?"long":sign<0?"short":null, dir=mid.dir||bySign;
+  if(mid.dir && bySign && mid.dir!==bySign){ dir=null; notes.push("The BUY/SELL label and the box disagree, so check the direction"); }
+  F.direction=dir;
+  var tg=dir==="short"? bot : top, st=dir==="short"? top : bot;
+  var raw={qty:mid.qty, riskUsd:dir&&st.usd!==null? Math.abs(st.usd) : null, rewardUsd:dir&&tg.usd!==null? Math.abs(tg.usd) : null, rr:mid.rr, stopTicks:dir? st.ticks : null, targetTicks:dir? tg.ticks : null, symbol:symbol};
+
+  /* what one tick is worth on one contract says which contract was sized */
+  var bySym=null; Object.keys(INSTR).sort(function(a,b){ return b.length-a.length; }).forEach(function(k){ if(!bySym && symbol && symbol.toUpperCase().replace(/^[^A-Z]+/,"").match(new RegExp("^"+k+"(?![A-Z]{2})"))) bySym=k; });
+  var sized=[top,bot].filter(function(e){ return e.usd!==null&&e.ticks&&mid.qty; });
+  function fits(k){ var v=INSTR[k].tick*INSTR[k].pv; return sized.filter(function(e){ return Math.abs(Math.abs(e.usd)/(e.ticks*mid.qty)-v)<=v*0.04; }); }
+  var byUsd=Object.keys(INSTR).sort(function(a,b){ return fits(b).length-fits(a).length; })[0]; if(!fits(byUsd).length) byUsd=null;
+  /* one label squares with the size and the other doesn't: that other one was
+     misread, so its numbers go and its price comes from the scale alone */
+  if(byUsd && fits(byUsd).length<sized.length){
+    var odd=sized.filter(function(e){ return fits(byUsd).indexOf(e)<0; })[0]; odd.ticks=null; odd.usd=null;
+    raw[odd===tg?"rewardUsd":"riskUsd"]=null; raw[odd===tg?"targetTicks":"stopTicks"]=null;
+    notes.push("One label was hard to read, so check the "+(!dir? "stop and target" : odd===tg? "target" : "stop"));
+  }
+  F.instrument=byUsd||(sized.length? null : bySym);
+  if(byUsd && bySym && byUsd!==bySym) notes.push("Sized in "+byUsd+", though the chart is "+bySym);
+  if(sized.length && !byUsd) notes.push(symbol&&!bySym? symbol+" isn't an instrument in this journal" : "The size and dollar amounts don't match, so check the instrument and contracts");
+  if(F.instrument && mid.qty){
+    F.contracts=Math.max(1,Math.floor(mid.qty+1e-6));
+    if(Math.abs(F.contracts-mid.qty)>0.001) notes.push(mid.qty+" contracts on the chart, "+(mid.qty<1? "raised" : "rounded down")+" to "+F.contracts);
+  }
+
+  /* prices */
+  var pts=[]; if(axis) rows.forEach(function(q,i){ var v=shotNum(shotStr((Array.isArray(reply.axis)? reply.axis : [])[i])); if(v!==null) pts.push({k:q.k,v:v}); });
+  var fit=shotFit(pts), I=INSTR[F.instrument||bySym];
+  if(!fit) notes.push("The price scale couldn't be read, so type the entry, stop and target");
+  else if(dir && I){
+    var at=function(y){ return fit.a+fit.b*(y-axis.p0)/axis.s; }, tick=I.tick, pxTick=axis.s*tick/Math.abs(fit.b);
+    var pe=at(box.mid), pt=at(dir==="long"?box.top:box.bot), ps=at(dir==="long"?box.bot:box.top), sg=dir==="long"?1:-1;
+    var gt=Math.abs(pt-pe)/tick, gs=Math.abs(pe-ps)/tick, slack=function(n){ return Math.max(1,2.5/pxTick,n*0.02); };
+    var clash=(tg.ticks&&Math.abs(tg.ticks-gt)>slack(gt)) || (st.ticks&&Math.abs(st.ticks-gs)>slack(gs));
+    if(clash) notes.push("The tick counts and the price scale don't agree, so type the entry, stop and target");
+    else {
+      var est=[pe]; if(tg.ticks) est.push(pt-sg*tg.ticks*tick); if(st.ticks) est.push(ps+sg*st.ticks*tick);
+      var snap=function(v){ return round(Math.round(v/tick)*tick,4); };
+      F.entry=snap(est.reduce(function(a,b){ return a+b; },0)/est.length);
+      F.target=tg.ticks? snap(F.entry+sg*tg.ticks*tick) : pxTick>=2? snap(pt) : null;
+      F.stop=st.ticks? snap(F.entry-sg*st.ticks*tick) : pxTick>=2? snap(ps) : null;
+      if(pxTick<2) notes.push("The chart is zoomed out, so prices could be a tick or two off");
+    }
+  }
+  var tp=[]; if(time) times.forEach(function(q,i){ var v=shotClock((Array.isArray(reply.times)? reply.times : [])[i]); if(v!==null) tp.push({k:q.k,v:v}); });
+  var tm=time&&tp.length>1? shotTimeAt(tp,(box.x0-time.p0)/time.s) : null;
+  if(tm!==null) F.time=pad(Math.floor(tm/60))+":"+pad(tm%60);
+  if(box.more) notes.push("More than one position box on the chart, read the biggest");
+  var any=Object.keys(F).some(function(k){ return F[k]!==null; });
+  return {ok:any, fields:F, raw:raw, notes:notes, error:any? null : "The labels on the position box couldn't be read."};
+}
+
+/* Everything measured before the model is asked anything; null without a box. */
+function shotMeasure(im){
+  var box=shotBox(im); if(!box) return null;
+  var axis=shotPriceAxis(im,box), rows=axis? shotNearest(axis,"y",box.mid,SHOT_AXIS_ROWS) : [];
+  var time=shotTimeAxis(im,box,axis? axis.h : Math.max(8,Math.round(im.h/150))), times=time? shotNearest(time,"x",box.x0,SHOT_TIME_ROWS) : [];
+  return {box:box, axis:axis, rows:rows, time:time, times:times, sheets:shotSheets(im,box,axis,rows,times)};
+}
+/* file -> {ok, fields, raw, notes, error}. Never rejects. */
+function readShot(file){
+  function fail(msg){ return {ok:false, fields:{direction:null,instrument:null,entry:null,stop:null,target:null,contracts:null,time:null}, raw:{qty:null,riskUsd:null,rewardUsd:null,rr:null,stopTicks:null,targetTicks:null,symbol:null}, notes:[], error:msg}; }
+  return shotLoad(file).then(function(im){
+    var m=shotMeasure(im); if(!m) return fail("No position box found in that screenshot.");
+    var req={action:"shot", labels:m.sheets.labels, rows:m.rows.length, times:m.times.length}; if(m.sheets.axis) req.axis=m.sheets.axis;
+    return aiCall(req).then(function(r){ return shotCombine(m.box,m.axis,m.rows,m.time,m.times,r); });
+  }).catch(function(e){ return fail((e&&e.message)||String(e)); });
+}
+
+/* ======================================================================
    CALENDAR — daily P&L and trade count; Saturday carries the week's total
    ====================================================================== */
 var calMonth=null;
 function dayTotals(){
   var by={};
-  S.trades.forEach(function(t){ if(!inMode(t)) return; var c=calc(t); if(!c.date) return; var d=by[c.date]||(by[c.date]={pnl:0,n:0}); d.n++; if(isNum(c.pnl)) d.pnl+=c.pnl; });
+  S.trades.forEach(function(t){ if(!inJournal(t)) return; var c=calc(t); if(!c.date) return; var d=by[c.date]||(by[c.date]={pnl:0,n:0}); d.n++; if(isNum(c.pnl)) d.pnl+=c.pnl; });
   return by;
 }
 /* A day cell on a phone is about 45px wide, and "$2,010.00" is not. Below 560px
@@ -1606,7 +2093,7 @@ function renderCalendar(){
    row per trade, and the full viewer one click further in. */
 function rangeModal(fromIso, toIso, heading){
   var N=numbers();
-  var rows=modeTrades().filter(function(t){ var d=t.dt&&t.dt.slice(0,10); return d && d>=fromIso && d<=toIso; });
+  var rows=journalTrades().filter(function(t){ var d=t.dt&&t.dt.slice(0,10); return d && d>=fromIso && d<=toIso; });
   var net=0, w=0, l=0, rs=[];
   rows.forEach(function(t){ var c=calc(t); if(isNum(c.pnl)) net+=c.pnl; if(c.outcome==="win") w++; if(c.outcome==="loss") l++; if(isNum(c.R)) rs.push(c.R); });
   var avgR= rs.length? rs.reduce(function(a,b){return a+b;},0)/rs.length : null;
@@ -1646,7 +2133,7 @@ function rangeModal(fromIso, toIso, heading){
     if(open){ var id=open.getAttribute("data-dm-open"); m.close(); viewTrade(id); return; }
     var b=e.target.closest("[data-dm]"); if(!b) return;
     m.close();
-    if(b.dataset.dm==="log"){ dayFilter={from:fromIso, to:toIso, label:heading, mode:mode}; showTab("trades"); }
+    if(b.dataset.dm==="log"){ dayFilter={from:fromIso, to:toIso, label:heading, journalId:openJ}; showTab("trades"); }
   });
   var cb=$('.btn.primary[data-dm="close"]',m); if(cb) cb.focus();
 }
@@ -1869,13 +2356,13 @@ function renderAnalytics(){
   }
   var RANGE=sortedTrades().map(function(t){ var c=calc(t); return Object.assign({}, t, {c:c, n:N.get(t.id)}); }).filter(function(t){ return inRange(t.c.date); });
   var ALL=RANGE.filter(function(t){ return isNum(t.c.pnl); });
-  /* the page is drawn from whichever side the tabs are on; the other side is
-     only used for the one table that sets the two against each other */
-  var bt=mode==="backtest", T=ALL.filter(inMode), O=ALL.filter(function(t){ return !inMode(t); });
+  /* the page is drawn from the open journal; the others are only used for the
+     one table that sets them against each other */
+  var T=ALL.filter(inJournal);
   var h='';
   h+='<div class="filters"><div class="f"><span class="lbl">Range</span><div class="seg" role="group" aria-label="Range">'+[["all","All time"],["week","This week"],["month","This month"],["30","Last 30 days"],["custom","Dates"]].map(function(p){ return '<button type="button" data-an="'+p[0]+'" aria-pressed="'+(anF.preset===p[0])+'">'+p[1]+'</button>'; }).join("")+'</div></div>'+
      (anF.preset==="custom"?'<div class="f"><label for="anFrom">From</label><input type="date" id="anFrom" value="'+anF.from+'"></div><div class="f"><label for="anTo">To</label><input type="date" id="anTo" value="'+anF.to+'"></div>':'')+'</div>';
-  if(!T.length){ $("#v-analytics").innerHTML=h+'<div class="empty" style="margin-top:12px">'+(bt?"No backtest trades in this range yet.":"No trades in this range yet.")+'</div>'; return; }
+  if(!T.length){ $("#v-analytics").innerHTML=h+'<div class="empty" style="margin-top:12px">No trades in this range yet.</div>'; return; }
   var wins=T.filter(function(t){return t.c.outcome==="win";}), losses=T.filter(function(t){return t.c.outcome==="loss";}), net=T.reduce(function(a,t){return a+t.c.pnl;},0), rs=T.map(function(t){return t.c.R;}).filter(isNum);
   var avgW=wins.length? wins.reduce(function(a,t){return a+t.c.pnl;},0)/wins.length : null, avgL=losses.length? losses.reduce(function(a,t){return a+t.c.pnl;},0)/losses.length : null;
   var avgR= rs.length? rs.reduce(function(a,b){return a+b;},0)/rs.length : null;
@@ -1904,13 +2391,11 @@ function renderAnalytics(){
   h+='<div class="chartp"><p class="q">By state of mind</p>'+(bm? tableHTML(bm)+'' : '<div class="empty">Tag your state of mind when you log a trade and this fills in.</div>')+'</div>';
   h+='<div class="chartp"><p class="q">By day of the week</p>'+tableHTML(byWeekday(T))+'</div>';
   h+='<div class="chartp"><p class="q">Breakdown</p>'+tableHTML(breakdown(T))+'</div>';
-  /* Does the edge you found in replay show up when the money is real? The one
-     place on either page where the two sides meet, and only once both have
-     trades in the range. */
-  if(O.length){
-    var L=bt? O : T, B=bt? T : O;
+  /* the one place journals meet, and only once two of them have trades in range */
+  var J=journals().map(function(j){ return [j.name, ALL.filter(function(t){ return t.journalId===j.id; })]; }).filter(function(r){ return r[1].length; });
+  if(J.length>1){
     function pfCell(X){ var w=0, l=0; X.forEach(function(t){ if(t.c.pnl>0) w+=t.c.pnl; else l-=t.c.pnl; }); return l>0? (w/l).toFixed(2) : w>0? "∞" : "—"; }
-    h+='<div class="chartp"><p class="q">Live against backtest</p>'+tableHTML([["","Trades","Win rate","Net P&L","Avg R","Profit factor"],[statRow("Live",L).concat([pfCell(L)]), statRow("Backtest",B).concat([pfCell(B)])]])+
+    h+='<div class="chartp"><p class="q">Journals compared</p>'+tableHTML([["Journal","Trades","Win rate","Net P&L","Avg R","Profit factor"], J.map(function(r){ return statRow(r[0],r[1]).concat([pfCell(r[1])]); })])+
       '</div>';
   }
   var tb=tagBreakdown(T);
@@ -1979,8 +2464,8 @@ function cleanTrade(t){
     setup:setup,
     mindset: (typeof t.mindset==="string" && MIND_LABEL[t.mindset])? t.mindset : null,
     direction:dir,
-    /* an older export's "missed" trade comes in as a backtest, as everywhere else */
-    backtest: t.backtest===true || t.missed===true,
+    /* which journal it was in; doImport decides where it goes from that */
+    journalId: (typeof t.journalId==="string" && SAFE_ID.test(t.journalId))? t.journalId : null,
     entry:cleanNum(t.entry), stop:cleanNum(t.stop), target:cleanNum(t.target), exit:cleanNum(t.exit),
     contracts:cleanNum(t.contracts), fees:(cleanNum(t.fees)>0? t.fees : null), pnlOverride:cleanNum(t.pnlOverride),
     notes: typeof t.notes==="string"? t.notes.slice(0,20000) : "",
@@ -1993,7 +2478,7 @@ function blobToDataURL(b){ return new Promise(function(res,rej){ var r=new FileR
 function doExport(withImages){
   var started=Date.now(), N=numbers();
   var trades=sortedTrades().map(function(t){ var c=calc(t); return Object.assign({}, t, {_calc:{number:N.get(t.id), outcome:c.outcome, pnl:isNum(c.pnl)?round(c.pnl,2):null, resultR:isNum(c.R)?round(c.R,3):null, plannedRR:isNum(c.plannedRR)?round(c.plannedRR,2):null, stopTicks:c.stopTicks, dayType:c.sunday?"Sunday reopen":"Weekday", grossPnl:isNum(c.gross)?round(c.gross,2):null, fees:round(c.fees,2), heldMinutes:c.heldMin}}); });
-  var head={format:EXPORT_FORMAT, version:1, exportedAt:new Date(started).toISOString(), includesImages:!!withImages, settings:settings(), setups:setupList()};
+  var head={format:EXPORT_FORMAT, version:1, exportedAt:new Date(started).toISOString(), includesImages:!!withImages, settings:settings(), setups:setupList(), journals:journals().map(function(j){ return {id:j.id, name:j.name}; })};
   var parts=[JSON.stringify(head,null,2).replace(/\n}$/, ',\n  "trades": '), JSON.stringify(trades,null,2)];
   var chain=Promise.resolve();
   if(withImages){
@@ -2013,6 +2498,33 @@ function doExport(withImages){
   }).catch(function(e){ showBanner("export","Export failed: "+esc(e.message||e)); });
 }
 function tradeSummary(t){ var c=calc(t); return '<dl class="kv tiny"><dt>Date</dt><dd>'+fmtDateTime(t.dt)+'</dd><dt>Setup</dt><dd>'+esc(t.setup||"—")+' '+esc(t.direction||"")+'</dd><dt>P&amp;L</dt><dd>'+fmtUSD(c.pnl,true)+'</dd><dt>Screenshots</dt><dd>'+(t.screenshots||[]).length+'</dd><dt>Edited</dt><dd>'+new Date(t.updatedAt).toLocaleString()+'</dd></dl>'; }
+/* Where each imported trade goes. Its own journal if that is here; the one with
+   the same name if there is one; otherwise that journal is added back, while
+   there is room. Anything else — an export from before journals, or a sixth —
+   goes in the open one. Returns the journal changes to save with the trades. */
+function placeImported(use, fileJournals){
+  var names={}, where={}, patches=[], room=JOURNAL_MAX_N-journals().length;
+  (Array.isArray(fileJournals)? fileJournals : []).forEach(function(j){
+    if(j && typeof j.id==="string" && SAFE_ID.test(j.id)){ var nm=cleanJournalName(j.name); if(nm) names[j.id]=nm; } });
+  function taken(name, id){ return journalNamed(name, id) || patches.filter(function(p){ return p.name.toLowerCase()===name.toLowerCase(); })[0]; }
+  function place(id){
+    var here=journalById(id), name=names[id], same=name&&taken(name);
+    if(here){
+      /* the untouched first journal of a new browser takes the name it had */
+      if(here.updatedAt===1 && name && name!==here.name && !taken(name, id)) patches.push({id:id, name:name});
+      return id;
+    }
+    if(!name) return openJ;
+    if(same) return same.id;
+    if(room<1) return openJ;
+    room--; patches.push({id:id, name:name, deleted:false}); return id;
+  }
+  use=use.map(function(t){
+    var id=t.journalId||""; if(!Object.prototype.hasOwnProperty.call(where,id)) where[id]= id? place(id) : openJ;
+    return Object.assign({}, t, {journalId:where[id]});
+  });
+  return {use:use, journals: patches.length? patchedJournals(patches, Date.now()) : null};
+}
 function doImport(file){
   var rd=new FileReader();
   rd.onload=function(){
@@ -2042,9 +2554,11 @@ function doImport(file){
          months ago — so they would be skipped there even once uploaded. Tags read
          from unchanged notes stay current rather than turning stale. */
       if(cloudOn()){ var stamp=Date.now(); use=use.map(function(t){ return Object.assign({}, t, {updatedAt:stamp, aiAt:(isNum(t.aiAt) && t.aiAt>=(t.updatedAt||0))? stamp : t.aiAt}); }); }
+      var placed=placeImported(use, data.journals); use=placed.use;
       var imgs=Array.isArray(data.images)? data.images : [];
       return write(function(tx){
         var ts=tx.objectStore("trades"), is=tx.objectStore("images");
+        if(placed.journals) tx.objectStore("meta").put({key:"journals",value:placed.journals});
         conflicts.forEach(function(c){ if(dec[c.imp.id]!=="imp") return; var keep={}; (c.imp.screenshots||[]).forEach(function(s){ keep[s.id]=1; }); (c.local.screenshots||[]).forEach(function(s){ if(!keep[s.id]) is.delete(s.id); }); });
         use.forEach(function(t){ ts.put(cloudOn()? Object.assign({}, t, {_dirty:1}) : t); });
         imgs.forEach(function(im){
@@ -2053,6 +2567,7 @@ function doImport(file){
           var bin=atob(String(im.data).split(",")[1]||""), arr=new Uint8Array(bin.length); for(var i=0;i<bin.length;i++) arr[i]=bin.charCodeAt(i);
           is.put({id:im.id, tradeId:im.tradeId, blob:new Blob([arr],{type:im.type||"image/jpeg"}), type:im.type||"image/jpeg", w:im.w, h:im.h, bytes:im.bytes, at:im.at}); });
       }, "The import").then(function(){
+        if(placed.journals) S.meta.journals=placed.journals;
         /* names from the file's setup list join yours; nothing on yours is taken off */
         var mine=setupList(), add=(Array.isArray(data.setups)? data.setups : []).map(cleanSetup).filter(function(s){ return s && !hasSetup(mine,s) && (mine.push(s), true); });
         if(add.length) saveSetups(mine.slice(0,SETUP_MAX_N)).catch(function(){});
@@ -2105,7 +2620,7 @@ function renderData(){
   h+='<div class="panel"><h4>Breakeven</h4><div class="fgrid"><div class="f"><label for="setBe" title="A trade closing within this many R of entry counts as breakeven. Empty means exact zero only.">Within ± R</label><input class="num s" id="setBe" data-set="beR" value="'+(isNum(st.beR)&&st.beR>0?st.beR:"")+'" inputmode="decimal" placeholder="off"></div></div>'+
      '</div>';
   if(cloudOn()) h+='<div class="panel"><h4>Refresh this device</h4><button class="btn" data-d="recache" title="Downloads everything again from the database. Nothing is deleted anywhere else.">Re-download everything</button></div>';
-  h+='<div class="panel warn"><h4>Reset</h4><p class="tiny" style="margin-top:0">'+(cloudOn()? 'Deletes every trade and screenshot <b>everywhere</b>. Can\'t be undone.' : 'Deletes every trade and screenshot in this browser. Can\'t be undone.')+'</p><button class="btn danger" data-d="reset">Delete everything…</button></div>';
+  h+='<div class="panel warn"><h4>Reset</h4><p class="tiny" style="margin-top:0">'+(cloudOn()? 'Deletes every trade and screenshot in every journal, <b>everywhere</b>. Can\'t be undone.' : 'Deletes every trade and screenshot in every journal in this browser. Can\'t be undone.')+'</p><button class="btn danger" data-d="reset">Delete everything…</button></div>';
   host.innerHTML=h;
   if(navigator.storage&&navigator.storage.persisted) navigator.storage.persisted().then(function(p){ var el=$("#persistTxt"); if(el) el.innerHTML=p?'<span class="go">granted</span>':'<span class="warn">not granted</span> <button class="btn sm" data-d="persist">Request</button>'; });
   else $("#persistTxt").textContent="not supported";
@@ -2160,8 +2675,17 @@ function openSettings(){
   m.addEventListener("click",function(e){ if(e.target.closest('[data-settings="close"]')) m.close(); });
   var c=$('[data-settings="close"]',m); if(c) c.focus();
 }
+/* Empty the cache of everything that belongs to a journal. A trade from before
+   journals is not on any screen, so nothing on a screen gets to delete it. */
+function clearCache(tx){
+  var ts=tx.objectStore("trades"), is=tx.objectStore("images"), q=ts.getAll();
+  q.onsuccess=function(){
+    var keep={}; q.result.forEach(function(t){ if(t.journalId) ts.delete(t.id); else (t.screenshots||[]).forEach(function(s){ keep[s.id]=1; }); });
+    var k=is.getAllKeys(); k.onsuccess=function(){ k.result.forEach(function(id){ if(!keep[id]) is.delete(id); }); };
+  };
+}
 function doReset(){
-  var m=modal('<h3>Delete everything?</h3><p class="muted">Every trade and screenshot in this browser is deleted. Type <b class="mono">DELETE</b> to confirm.</p><input class="txt" id="rsIn" autocomplete="off"><div class="row" style="margin-top:12px"><span class="spacer"></span><button class="btn" data-m="no">Cancel</button><button class="btn danger" data-m="yes">Delete everything</button></div>');
+  var m=modal('<h3>Delete everything?</h3><p class="muted">Every trade and screenshot in every journal is deleted. The journals stay. Type <b class="mono">DELETE</b> to confirm.</p><input class="txt" id="rsIn" autocomplete="off"><div class="row" style="margin-top:12px"><span class="spacer"></span><button class="btn" data-m="no">Cancel</button><button class="btn danger" data-m="yes">Delete everything</button></div>');
   $("#rsIn",m).focus();
   m.addEventListener("click",function(e){ var b=e.target.closest("[data-m]"); if(!b) return; if(b.dataset.m==="no"){ m.close(); return; }
     if($("#rsIn",m).value!=="DELETE"){ $("#rsIn",m).classList.add("flag"); return; } m.close();
@@ -2170,10 +2694,9 @@ function doReset(){
        back here — a confusing half-deleted state. So write a tombstone for each. */
     var all=Array.from(S.trades.values()), now=Date.now();
     write(function(tx){
-      var ts=tx.objectStore("trades");
-      tx.objectStore("images").clear();
-      if(cloudOn()){ ts.clear(); all.forEach(function(t){ ts.put(Object.assign({},t,{deleted:true,updatedAt:now,_dirty:1})); }); }
-      else ts.clear();
+      if(!cloudOn()){ clearCache(tx); return; }
+      var ts=tx.objectStore("trades"), is=tx.objectStore("images");
+      all.forEach(function(t){ (t.screenshots||[]).forEach(function(s){ is.delete(s.id); }); ts.put(Object.assign({},t,{deleted:true,updatedAt:now,_dirty:1})); });
     }, "The reset").then(function(){
       if(cloudOn()) syncNow();
       S.trades=new Map(); urlCache.forEach(function(u){ URL.revokeObjectURL(u); }); urlCache.clear(); form=null; forms={}; renderCurrent(); refreshExportChip();
@@ -2181,18 +2704,23 @@ function doReset(){
     }).catch(function(){}); });
 }
 
+/* the list with every journal that has already gone up marked old, so the next sync replaces it */
+function staleJournals(){ return (S.meta.journals||[]).map(function(j){ return j.dirty? j : Object.assign({}, j, {updatedAt:0}); }); }
 /* Drop the local cache and pull the database again from scratch. */
 function reCache(){
   confirmBox("Re-download everything?", "This browser's cached copy is replaced by whatever the database holds. Anything here that hasn't synced yet would be lost.", "Re-download").then(function(ok){
     if(!ok) return;
     quiet(["trades","images","meta"],function(tx){
-      tx.objectStore("trades").clear(); tx.objectStore("images").clear();
+      clearCache(tx);
       tx.objectStore("meta").put({key:"syncWatermark",value:0});
       /* the setup list comes down again too, unless a change here hasn't gone up yet */
       var sm=S.meta.setups; if(sm && !sm.dirty) tx.objectStore("meta").put({key:"setups",value:Object.assign({},sm,{at:0})});
+      /* and so do the journals, on the same terms */
+      tx.objectStore("meta").put({key:"journals",value:staleJournals()});
     }).then(function(){
       S.meta.syncWatermark=0; S.trades=new Map();
       if(S.meta.setups && !S.meta.setups.dirty) S.meta.setups=Object.assign({},S.meta.setups,{at:0});
+      S.meta.journals=staleJournals();
       urlCache.forEach(function(u){ URL.revokeObjectURL(u); }); urlCache.clear();
       return syncNow();
     }).then(function(){ renderCurrent(); toast("Re-downloaded "+S.trades.size+" trade"+(S.trades.size===1?"":"s")+"."); })
@@ -2237,14 +2765,14 @@ function setSyncChip(state, detail){
 }
 
 function toRow(t){
-  return {id:t.id, user_id:uid(), dt:t.dt, exit_dt:t.exitDt||null, instrument:t.instrument, setup:t.setup, mindset:t.mindset||null, direction:t.direction, backtest:isBT(t), missed:false,
+  return {id:t.id, user_id:uid(), dt:t.dt, exit_dt:t.exitDt||null, instrument:t.instrument, setup:t.setup, mindset:t.mindset||null, direction:t.direction, journal_id:t.journalId||null, backtest:false, missed:false,
           entry:t.entry, stop:t.stop, target:t.target, exit:t.exit, contracts:t.contracts, fees:isNum(t.fees)? t.fees : null,
           pnl_override:t.pnlOverride, notes:t.notes||"", screenshots:t.screenshots||[],
           ai_tags:t.aiTags||[], ai_at:t.aiAt||null,
           created_at:t.createdAt||null, updated_at:t.updatedAt||Date.now(), deleted:!!t.deleted};
 }
 function fromRow(r){
-  return {id:r.id, dt:r.dt, exitDt:ISO_DT.test(r.exit_dt||"")? r.exit_dt : null, instrument:r.instrument, setup:r.setup, mindset:MIND_LABEL[r.mindset]? r.mindset : null, direction:r.direction, backtest:!!(r.backtest || r.missed),
+  return {id:r.id, dt:r.dt, exitDt:ISO_DT.test(r.exit_dt||"")? r.exit_dt : null, instrument:r.instrument, setup:r.setup, mindset:MIND_LABEL[r.mindset]? r.mindset : null, direction:r.direction, journalId:SAFE_ID.test(r.journal_id||"")? r.journal_id : null,
           entry:r.entry, stop:r.stop, target:r.target, exit:r.exit, contracts:r.contracts, fees:isNum(r.fees)? r.fees : (r.fees!=null && isFinite(+r.fees)? +r.fees : null),
           pnlOverride:r.pnl_override, notes:r.notes||"", screenshots:r.screenshots||[],
           aiTags:Array.isArray(r.ai_tags)? r.ai_tags : [], aiAt:r.ai_at||null,
@@ -2314,6 +2842,7 @@ function mergeRows(rows){
     var top=S.meta.syncWatermark||0, apply=[];
     rows.forEach(function(r){
       var t=fromRow(r); if((t.updatedAt||0)>top) top=t.updatedAt||0;
+      if(!t.journalId) return;   /* from before journals: it stays in the database, unread */
       var l=local[t.id];
       /* one person, so newest edit wins; an un-pushed local edit of the same age keeps priority */
       if(l && (l.updatedAt||0)>=(t.updatedAt||0)) return;
@@ -2330,9 +2859,13 @@ function mergeRows(rows){
     });
   });
 }
+/* The API hands over at most a thousand rows at a time, and the journals are
+   only settled once every trade is in, so a full page is followed by the next. */
 function pullRemote(){
-  return sb.from("trades").select("*").gt("updated_at", S.meta.syncWatermark||0)
-    .order("updated_at",{ascending:true}).then(function(r){ if(r.error) throw r.error; return mergeRows(r.data); });
+  var from=S.meta.syncWatermark||0;
+  return sb.from("trades").select("*").gt("updated_at", from)
+    .order("updated_at",{ascending:true}).then(function(r){ if(r.error) throw r.error; return mergeRows(r.data).then(function(n){
+      return r.data.length>=1000 && S.meta.syncWatermark>from? pullRemote().then(function(m){ return n+m; }) : n; }); });
 }
 
 /* A save made while a sync is already running used to be skipped and wait for
@@ -2361,12 +2894,56 @@ function syncSetups(){
     });
   }).catch(function(e){ console.warn("Setup list did not sync:", (e&&e.message)||e); return false; });
 }
+/* The journal list: one row per journal, newest change wins, deletions included.
+   Like the setups, a failure is logged and left for the next pass. It runs after
+   the trades are down, so what is here is what there is: a trade whose journal
+   is gone was logged on a device that had not heard, and the journal comes back
+   rather than taking the trade with it. Resolves to whether anything changed. */
+function syncJournals(){
+  return sb.from("journals").select("id,name,created_at,updated_at,deleted").eq("user_id",uid()).then(function(r){
+    if(r.error) throw r.error;
+    var before=JSON.stringify(S.meta.journals), was=openJ, list=(S.meta.journals||[]).slice(), at={};
+    list.forEach(function(j,i){ at[j.id]=i; });
+    (r.data||[]).forEach(function(row){
+      var name=cleanJournalName(row.name); if(!SAFE_ID.test(row.id||"") || !name) return;
+      var v={id:row.id, name:name, createdAt:+row.created_at||0, updatedAt:+row.updated_at||0, deleted:!!row.deleted, dirty:0}, i=at[v.id];
+      if(i===undefined){ at[v.id]=list.length; list.push(v); }
+      else if(v.updatedAt>=(list[i].updatedAt||0)) list[i]=v;
+    });
+    S.meta.journals=list;
+    var lost={}, late=[]; S.trades.forEach(function(t){ if(!journalById(t.journalId)){ lost[t.journalId]=1; late.push(t); } });
+    lost=Object.keys(lost).map(function(id){ return at[id]===undefined? {id:id, name:"Recovered"} : {id:id, deleted:false}; });
+    if(lost.length) S.meta.journals=patchedJournals(lost, Date.now());
+    settleJournals();
+    /* Those trades are older than the deletion, and the other devices have read
+       past that point, so they go up again with a new edit time to be seen. */
+    var stamp=Date.now(); late=late.map(function(t,i){ return Object.assign({}, t, {updatedAt:stamp+i, aiAt:(isNum(t.aiAt) && t.aiAt>=(t.updatedAt||0))? stamp+i : t.aiAt}); });
+    late.forEach(function(t){ S.trades.set(t.id,t); });
+    if(late.length) syncAgain=true;
+    var changed=before!==JSON.stringify(S.meta.journals) || was!==openJ;
+    var up=S.meta.journals.filter(function(j){ return j.dirty; });
+    return (late.length? quiet(["trades"],function(tx){ var ts=tx.objectStore("trades"); late.forEach(function(t){ ts.put(Object.assign({},t,{_dirty:1})); }); }) : Promise.resolve()).then(function(){
+      return changed? keepJournals() : null;
+    }).then(function(){
+      if(!up.length) return changed;
+      return sb.from("journals").upsert(up.map(function(j){ return {user_id:uid(), id:j.id, name:j.name, created_at:j.createdAt||null, updated_at:j.updatedAt||0, deleted:!!j.deleted}; })).then(function(r2){
+        if(r2.error){ console.warn("Journals did not go up:", r2.error.message||r2.error); return changed; }
+        /* only clear the flag on one that didn't change while it was going up */
+        var sent={}; up.forEach(function(j){ sent[j.id]=j; });
+        S.meta.journals=S.meta.journals.map(function(j){ return sent[j.id]===j? Object.assign({}, j, {dirty:0}) : j; });
+        return keepJournals().then(function(){ return changed; });
+      });
+    });
+  }).catch(function(e){ console.warn("Journals did not sync:", (e&&e.message)||e); return false; });
+}
 function syncNow(){
   if(!cloudOn()||!session) return Promise.resolve(0);
   if(syncing){ syncAgain=true; return Promise.resolve(0); }
   if(!navigator.onLine){ setSyncChip("offline"); return Promise.resolve(0); }
   syncing=true; syncAgain=false; setSyncChip("sync");
   return pushPending().then(pullRemote).then(function(n){
+    return syncJournals().then(function(changed){ if(changed) renderJournals(); return n || (changed?1:0); });
+  }).then(function(n){
     return syncSetups().then(function(changed){ if(changed && isLogTab(curTab) && form) refreshSetupField(); return n; });
   }).then(function(n){
     syncing=false; lastSyncAt=Date.now(); setSyncChip("ok"); clearBanner("cloud");
@@ -2387,7 +2964,11 @@ function watchRemote(){
   try{
     rtChannel=sb.channel("trades-"+uid())
       .on("postgres_changes",{event:"*",schema:"public",table:"trades",filter:"user_id=eq."+uid()},function(p){
-        if(p.new) mergeRows([p.new]).then(function(n){ if(n && !(form && form.dirty)) renderCurrent(); });
+        if(p.new) mergeRows([p.new]).then(function(n){
+          if(n && !(form && form.dirty)) renderCurrent();
+          /* logged in a journal this device hasn't heard of yet: fetch the list */
+          if(n && !p.new.deleted && !journalById(p.new.journal_id)) syncNow();
+        });
       }).subscribe();
   }catch(e){ /* realtime is the nicety; the poll below still covers it */ }
 }
@@ -2408,7 +2989,9 @@ function firstSync(){
     return getAll("trades");
   }).then(function(all){
     return quiet(["trades"],function(tx){ var ts=tx.objectStore("trades");
-      all.forEach(function(t){ var c=Object.assign({},t); c._dirty=1; ts.put(c); }); });
+      /* not one from before journals: the merge above passed over the database's
+         copy, so this one could be the older of the two */
+      all.forEach(function(t){ if(!t.journalId) return; var c=Object.assign({},t); c._dirty=1; ts.put(c); }); });
   }).then(function(){
     S.meta.cloudSeeded=1;
     return quiet(["meta"],function(tx){ tx.objectStore("meta").put({key:"cloudSeeded",value:1}); });
@@ -2574,7 +3157,7 @@ function aiGroup(title, pairs, note){
    to add up two hundred dollar amounts in its head and get them right. */
 function journalText(){
   var N=numbers();
-  var T=liveTrades().map(function(t){ return Object.assign({}, t, {c:calc(t), n:N.get(t.id)}); })
+  var T=journalTrades().map(function(t){ return Object.assign({}, t, {c:calc(t), n:N.get(t.id)}); })
                       .filter(function(t){ return isNum(t.c.pnl); });
   if(!T.length) return null;
   var first=T[0].c.date, last=T[T.length-1].c.date, s=aiStats(T);
@@ -2735,15 +3318,15 @@ function renderAsk(){
   /* renderCurrent() fires on every sync, and it would otherwise take a
      half-typed question away with it */
   var old=$("#askIn"), draft=old? old.value : "", hadFocus = old && document.activeElement===old;
-  var why=aiWhyNot();
+  var why=aiWhyNot(), count=journalTrades().length;
   var h='<div class="askwrap'+(askLog.length?"":" start")+'">';
   h+='<h2>Ask your journal</h2>';
   h+='<div class="asklog" id="askLog">';
   if(!askLog.length){
-    h+='<div class="askempty"><b>'+(S.trades.size? 'Ask anything about the '+S.trades.size+' trade'+(S.trades.size===1?"":"s")+' in this journal.' : 'Nothing has been logged yet, so there is nothing to ask about.')+'</b>'+
+    h+='<div class="askempty"><b>'+(count? 'Ask anything about the '+count+' trade'+(count===1?"":"s")+' in this journal.' : 'Nothing has been logged yet, so there is nothing to ask about.')+'</b>'+
        /* disabled alongside the box and the button, so everything that would
           spend a request is unavailable at once and the reason is given once */
-       (S.trades.size? '<div class="asksugg">'+ASK_SUGGESTIONS.map(function(q){ return '<button type="button" data-q="'+esc(q)+'"'+((aiBusy||why)?" disabled":"")+'>'+esc(q)+'</button>'; }).join("")+'</div>' : '')+'</div>';
+       (count? '<div class="asksugg">'+ASK_SUGGESTIONS.map(function(q){ return '<button type="button" data-q="'+esc(q)+'"'+((aiBusy||why)?" disabled":"")+'>'+esc(q)+'</button>'; }).join("")+'</div>' : '')+'</div>';
   } else {
     h+=askLog.map(askMsgHTML).join("");
   }
@@ -2767,15 +3350,16 @@ function askSend(q){
   askLog.push({role:"user",text:q});
   askLog.push({role:"assistant",text:""});
   aiBusy=true;
+  var log=askLog;   /* switching journals starts a new transcript; the answer belongs to this one */
   var box=$("#askIn"); if(box) box.value="";
   renderAsk();
   aiCall({action:"ask", question:q, journal:journal, history:history}).then(function(res){
-    askLog[askLog.length-1] = res.refused
+    log[log.length-1] = res.refused
       ? {role:"assistant", text:"That question was declined. Rephrasing it usually works.", bad:true}
       : {role:"assistant", text:res.answer||"No answer came back."};
     return aiUsage();
   }).catch(function(e){
-    askLog[askLog.length-1]={role:"assistant", text:(e&&e.message)||String(e), bad:true};
+    log[log.length-1]={role:"assistant", text:(e&&e.message)||String(e), bad:true};
   }).then(function(){
     aiBusy=false;
     if(curTab==="ask"){ renderAsk(); var b=$("#askIn"); if(b&&!b.disabled) b.focus(); }
@@ -2810,64 +3394,145 @@ $$("#tabs button").forEach(function(b){ var k=$("kbd",b), i=VIEWS.indexOf(b.data
 $("#settingsBtn").title="Settings — Alt "+(VIEWS.length+1);
 $("#settingsBtn kbd").textContent="Alt "+(VIEWS.length+1);
 var TITLES={};
-/* The journal is Live or it is Backtest, never a bit of both. Which one is
-   picked on its own screen (openChooser) and every section then shows only
-   that journal; the pill in the top bar says which and leads back. Switching
-   swaps the entry form too: each side keeps its own half-typed trade.
-   The choice lasts for this browser tab (sessionStorage), so a reload keeps
-   you where you were but a new day, in a new tab, asks again — it must never
-   quietly open on the wrong journal. */
-var MODE_KEY="logos-mode", modeChosen=false;
-function setMode(m, quiet){
-  if(m!=="live" && m!=="backtest") return;
-  if(m!==formMode){ forms[formMode]=form; form=forms[m]||null; forms[m]=null; formMode=m; }
-  mode=m; modeChosen=true;
-  try{ sessionStorage.setItem(MODE_KEY, m); }catch(e){}
-  var b=$("#modeBtn"); b.setAttribute("data-mode", m); $("#modeName").textContent= m==="backtest"? "Backtest" : "Live";
-  b.setAttribute("aria-label", (m==="backtest"? "Backtest" : "Live")+" journal. Switch journal");
-  document.body.classList.toggle("btmode", m==="backtest");
-  if(!quiet) renderCurrent();
-}
-function chooserCardsHTML(){
-  function card(m, title){
-    var list=(m==="backtest"? btTrades() : liveTrades()).map(function(t){ return calc(t); }).filter(function(c){ return isNum(c.pnl); });
-    var net=0, w=0, l=0; list.forEach(function(c){ net+=c.pnl; if(c.outcome==="win") w++; if(c.outcome==="loss") l++; });
-    var wr=(w+l)? Math.round(w/(w+l)*100)+"% win rate" : "";
-    return '<button type="button" class="chcard" data-mode="'+m+'">'+
-      '<span class="k"><span class="dot" aria-hidden="true"></span>'+(modeChosen && mode===m? '<span class="cur">Open now</span>' : '')+'</span>'+
-      '<span class="t">'+title+'</span>'+
-      (list.length? '<span class="n '+(net>0.004?"go":net<-0.004?"bad":"")+'">'+fmtUSD(net,true)+'</span><span class="m">'+list.length+' trade'+(list.length===1?"":"s")+(wr? " · "+wr : "")+'</span>'
-                  : '<span class="n faint">—</span><span class="m">Nothing logged yet</span>')+
-      '<span class="arr" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></span></button>';
+/* ---------- the journals: opening, adding, renaming, deleting ----------
+   The page opens on whichever journal was open last in this browser. The
+   sidebar lists them; the pill in the top bar and Alt B open the pop-up, which
+   is also how a phone gets across. */
+function openJournal(id, quietly){
+  if(!journalById(id)) return;
+  if(id!==openJ){
+    switchForm(id); S.meta.openJournal=id;
+    quiet(["meta"],function(tx){ tx.objectStore("meta").put({key:"openJournal",value:id}); }).catch(function(){});
   }
-  return card("live","Live")+card("backtest","Backtest");
+  if(!quietly){ renderCurrent(); window.scrollTo({top:0,behavior:"instant"}); }
 }
-function openChooser(){
-  if(document.getElementById("chooser")) return;
-  var el=document.createElement("div"); el.className="chooser"; el.id="chooser";
-  el.setAttribute("role","dialog"); el.setAttribute("aria-modal","true"); el.setAttribute("aria-label","Choose a journal");
-  el.innerHTML='<div class="chin"><div class="chbrand"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5,26.5L16,5.5L27.5,26.5"/></svg>Logos</div>'+
-    '<h2 class="chq">Which journal are you opening?</h2>'+
-    '<div class="chcards" id="chCards">'+chooserCardsHTML()+'</div></div>';
-  var prev=document.activeElement;
-  function close(){ el.remove(); if(prev && prev.focus && document.contains(prev)) prev.focus(); }
-  el.addEventListener("click",function(e){ var c=e.target.closest(".chcard"); if(!c) return; var m=c.dataset.mode; close(); setMode(m); window.scrollTo({top:0,behavior:"instant"}); });
-  el.addEventListener("keydown",function(e){
-    var cards=$$(".chcard",el), i=cards.indexOf(document.activeElement), k=e.key.toLowerCase();
-    /* nothing to go back to until a journal has been picked once */
-    if(e.key==="Escape"){ if(modeChosen){ e.preventDefault(); close(); } return; }
-    if(e.key==="Tab" || e.key==="ArrowRight" || e.key==="ArrowLeft" || e.key==="ArrowDown" || e.key==="ArrowUp"){ e.preventDefault(); cards[i===0?1:0].focus(); return; }
-    if(!e.altKey && !e.ctrlKey && !e.metaKey && (k==="l" || k==="b")){ e.preventDefault(); cards[k==="l"?0:1].click(); }
+/* the names on screen: the sidebar list, the pill, and the pop-up if it is up */
+function renderJournals(){
+  var js=journals(), host=$("#jList"), at=document.activeElement, had=at&&host.contains(at)? at.dataset.j : null;
+  $("#journalName").textContent=journalNameOf(openJ);
+  $("#journalBtn").setAttribute("aria-label", "Journal: "+journalNameOf(openJ)+". Change journal");
+  host.innerHTML=js.map(function(j){ return '<button type="button" data-j="'+esc(j.id)+'" title="'+esc(j.name)+'"'+(j.id===openJ?' aria-current="true"':'')+'><span>'+esc(j.name)+'</span></button>'; }).join("");
+  if(had) $$("button",host).forEach(function(b){ if(b.dataset.j===had) b.focus({preventScroll:true}); });
+  $("#jAdd").disabled= js.length>=JOURNAL_MAX_N;
+  renderJournalRows();
+}
+/* The change is on screen once it is on disk; write() has already said so if it isn't. */
+function saveJournals(list, extra){
+  return write(function(tx){ tx.objectStore("meta").put({key:"journals",value:list}); if(extra) extra(tx); }, "The journal list").then(function(){
+    S.meta.journals=list; if(cloudOn()) syncNow(); });
+}
+/* why a name can't be used, or null */
+function journalNameTrouble(name, except){
+  if(!name) return "Type a name.";
+  var hit=journalNamed(name, except); return hit? "“"+hit.name+"” already exists." : null;
+}
+function deleteJournal(id){
+  var j=journalById(id); if(!j || journals().length<2) return Promise.resolve(false);
+  var n=journalTrades(id).length;
+  return confirmBox("Delete “"+j.name+"”?", (n? "Its "+n+" trade"+(n===1?"":"s")+" and their screenshots go too" : "It has no trades")+
+      (cloudOn()? ". This removes it from every device." : "."), "Delete journal").then(function(ok){
+    /* a sync may have come in while the question was up: count again */
+    if(!ok || !journalById(id) || journals().length<2) return false;
+    var now=Date.now(), gone=journalTrades(id), out=(S.meta.deletedSinceExport||0)+gone.length;
+    return saveJournals(patchedJournals([{id:id, deleted:true}], now), function(tx){
+      var ts=tx.objectStore("trades"), is=tx.objectStore("images");
+      gone.forEach(function(t,i){
+        (t.screenshots||[]).forEach(function(s){ is.delete(s.id); });
+        /* as in deleteTrade, a tombstone until it has gone up. Each gets its own
+           time, so a device fetching them a page at a time can't skip any. */
+        if(cloudOn()) ts.put(Object.assign({},t,{deleted:true, updatedAt:now+i, _dirty:1}));
+        else ts.delete(t.id);
+      });
+      tx.objectStore("meta").put({key:"deletedSinceExport",value:out});
+    }).then(function(){
+      gone.forEach(function(t){ S.trades.delete(t.id); });
+      S.meta.deletedSinceExport=out; forms[id]=null;
+      if(openJ===id){ form=null; openJournal(journals()[0].id, true); forms[id]=null; }
+      renderCurrent(); toast("“"+j.name+"” deleted."); return true;
+    });
+  }).catch(function(){ return false; });
+}
+
+var renaming=null;   /* the id of the row that is an input just now */
+function journalRowHTML(j, only){
+  if(j.id===renaming) return '<div class="jrow edit" data-j="'+esc(j.id)+'"><input class="txt" id="jmName" maxlength="'+JOURNAL_MAX_LEN+'" autocomplete="off" aria-label="Journal name" aria-describedby="jmMsg" value="'+esc(j.name)+'">'+
+    '<button type="button" class="btn sm" data-jm="keep">Save</button><button type="button" class="btn sm" data-jm="cancel">Cancel</button></div>';
+  var list=journalTrades(j.id), net=0, any=false; list.forEach(function(t){ var p=calc(t).pnl; if(isNum(p)){ net+=p; any=true; } });
+  return '<div class="jrow" data-j="'+esc(j.id)+'"><button type="button" class="jopen" data-jm="open"'+(j.id===openJ?' aria-current="true"':'')+'><span class="jn">'+esc(j.name)+'</span>'+
+      '<span class="jm">'+list.length+' trade'+(list.length===1?"":"s")+(any? ' · <span class="'+(net>0.004?"go":net<-0.004?"bad":"")+'">'+fmtUSD(net,true)+'</span>' : '')+'</span></button>'+
+    (j.id===openJ? '<span class="cur">Open now</span>' : '')+
+    '<button type="button" class="btn sm" data-jm="rename" aria-label="Rename '+esc(j.name)+'">Rename</button>'+
+    /* there is always at least one */
+    (only? '' : '<button type="button" class="btn sm danger" data-jm="delete" aria-label="Delete '+esc(j.name)+'">Delete</button>')+'</div>';
+}
+/* A sync can land while the pop-up is up, so a name being typed and the focus
+   both survive the redraw. */
+function renderJournalRows(){
+  var host=$("#jmList"); if(!host) return;
+  var js=journals(), box=$("#jmName"), typed=box? {v:box.value, a:box.selectionStart, b:box.selectionEnd, id:box.closest("[data-j]").dataset.j} : null;
+  var at=document.activeElement, row=at&&host.contains(at)? at.closest("[data-j]").dataset.j : null, act=row&&at.dataset.jm;
+  if(!journalById(renaming)) renaming=null;
+  host.innerHTML=js.map(function(j){ return journalRowHTML(j, js.length<2); }).join("");
+  box=$("#jmName"); if(box && typed && typed.id===renaming) box.value=typed.v;
+  if(row) $$(".jrow",host).forEach(function(r){ if(r.dataset.j!==row) return;
+    var el= act? $('[data-jm="'+act+'"]',r) : $("#jmName",r); if(!el) return; el.focus({preventScroll:true}); if(!act) el.setSelectionRange(typed.a, typed.b); });
+  var full=js.length>=JOURNAL_MAX_N;
+  $("#jmNew").disabled=full; $('[data-jm="add"]').disabled=full;
+  $("#jmCount").textContent=js.length+" of "+JOURNAL_MAX_N;
+}
+function openJournals(adding){
+  if(document.getElementById("journalsModal")) return;
+  renaming=null;
+  var m=modal('<div class="sethead"><h3 id="jmTitle">Journals</h3><span class="spacer"></span><button class="btn dmx" data-jm="close" aria-label="Close">×</button></div>'+
+    '<div id="jmList"></div>'+
+    '<div class="jadd"><input class="txt" id="jmNew" maxlength="'+JOURNAL_MAX_LEN+'" autocomplete="off" placeholder="New journal" aria-label="New journal name" aria-describedby="jmMsg"><button type="button" class="btn" data-jm="add">Add</button></div>'+
+    '<div class="jfoot tiny"><span class="bad" id="jmMsg" role="alert"></span><span class="spacer"></span><span class="faint" id="jmCount"></span></div>');
+  m.id="journalsModal"; $(".box",m).setAttribute("aria-labelledby","jmTitle");
+  function say(t, el){ $("#jmMsg").textContent=t||""; $$("input",m).forEach(function(i){ i.classList.toggle("flag", !!t && i===el); }); if(el) el.focus(); }
+  function focusRow(id, act){ $$(".jrow",m).forEach(function(r){ if(r.dataset.j===id){ var b=$('[data-jm="'+act+'"]',r); if(b) b.focus(); } }); }
+  function add(){
+    var box=$("#jmNew"), name=cleanJournalName(box.value), why=journalNameTrouble(name);
+    if(journals().length>=JOURNAL_MAX_N) return;
+    if(why){ say(why, box); return; }
+    var id=uuid(); say("");
+    saveJournals(patchedJournals([{id:id, name:name}], Date.now())).then(function(){ m.close(); openJournal(id); toast("“"+name+"” added."); }).catch(function(){});
+  }
+  function keep(){
+    var box=$("#jmName"), id=renaming, j=journalById(id), name=cleanJournalName(box.value), why=journalNameTrouble(name, id);
+    if(why){ say(why, box); return; }
+    say("");
+    (name===j.name? Promise.resolve() : saveJournals(patchedJournals([{id:id, name:name}], Date.now()))).then(function(){
+      renaming=null; renderJournals(); focusRow(id,"rename");
+      /* the form's Journal select and the comparison table carry the name too */
+      if(!(form && form.dirty)) renderCurrent();
+    }).catch(function(){});
+  }
+  function cancel(){ var id=renaming; renaming=null; say(""); renderJournalRows(); focusRow(id,"rename"); }
+  m.addEventListener("click",function(e){
+    var b=e.target.closest("[data-jm]"); if(!b) return;
+    var act=b.dataset.jm, r=b.closest("[data-j]"), id=r&&r.dataset.j;
+    if(act==="close") m.close();
+    else if(act==="open"){ m.close(); openJournal(id); }
+    else if(act==="add") add();
+    else if(act==="keep") keep();
+    else if(act==="cancel") cancel();
+    else if(act==="rename"){ say(""); renaming=id; renderJournalRows(); $("#jmName").select(); }
+    else if(act==="delete"){ say(""); deleteJournal(id).then(function(gone){ if(gone && document.contains(m)) focusRow(openJ,"open"); }); }
   });
-  document.body.appendChild(el);
-  var f=$('.chcard[data-mode="'+mode+'"]',el); if(f) f.focus({preventScroll:true});
+  /* bound to the box inside, so Esc in a rename cancels that and leaves the pop-up */
+  $(".box",m).addEventListener("keydown",function(e){
+    if(e.target.id==="jmNew" && e.key==="Enter"){ e.preventDefault(); add(); }
+    else if(e.target.closest(".jrow.edit")){
+      if(e.key==="Escape"){ e.preventDefault(); e.stopPropagation(); cancel(); }
+      else if(e.key==="Enter" && e.target.id==="jmName"){ e.preventDefault(); keep(); }
+    }
+  });
+  renderJournalRows();
+  if(adding && !$("#jmNew").disabled) $("#jmNew").focus(); else focusRow(openJ,"open");
 }
-/* trades can arrive (first sync, an import) while the screen is up */
-function refreshChooser(){ var c=document.getElementById("chCards"); if(!c) return; var m=document.activeElement&&document.activeElement.dataset? document.activeElement.dataset.mode : null; c.innerHTML=chooserCardsHTML(); var f=m&&$('.chcard[data-mode="'+m+'"]',c); if(f) f.focus({preventScroll:true}); }
 function showTab(t){
   curTab=t; $$("#tabs button").forEach(function(b){ b.setAttribute("aria-selected", b.dataset.t===t?"true":"false"); });
   $("#viewTitle").textContent = TITLES[t] || t.charAt(0).toUpperCase()+t.slice(1);
-  $("#modeBtn").hidden = t==="ask";
   VIEWS.forEach(function(v){ $("#v-"+v).hidden=(v!==t); }); renderCurrent(); window.scrollTo({top:0,behavior:"instant"});
   /* the count under the box is worth having before you spend more, not after */
   if(t==="ask") aiUsage().then(function(n){ if(n!=null && curTab==="ask") renderAsk(); });
@@ -2878,35 +3543,37 @@ function renderCurrent(){
   else if(curTab==="ask") renderAsk();
   else renderAnalytics();
   renderData();   /* a no-op unless the settings panel happens to be open */
-  refreshChooser();
+  renderJournals();
   refreshExportChip();
 }
 function tickClock(){ var e=tzParts("America/New_York"), c=tzParts("Asia/Shanghai"); $("#etT").textContent=e.hour+":"+e.minute+":"+e.second; $("#cnT").textContent=c.hour+":"+c.minute+":"+c.second; }
 document.addEventListener("keydown",function(e){
-  if(document.querySelector(".modal, .lightbox, .chooser")) return;
+  if(document.querySelector(".modal, .lightbox")) return;
   if(e.altKey&&!e.ctrlKey&&!e.metaKey){ var n=parseInt(e.key,10);
     if(n>=1&&n<=VIEWS.length){ e.preventDefault(); showTab(VIEWS[n-1]); return; }
     /* one past the tabs, and it has to stay one past them: the branch above
        claims 1..VIEWS.length, so a new tab silently swallows this number */
     if(n===VIEWS.length+1){ e.preventDefault(); openSettings(); return; }
-    if(e.key.toLowerCase()==="b" && curTab!=="ask"){ e.preventDefault(); openChooser(); return; }
+    if(e.key.toLowerCase()==="b"){ e.preventDefault(); openJournals(); return; }
     if(e.key.toLowerCase()==="n"){ e.preventDefault(); if(!isLogTab(curTab)) showTab("trades"); if(form&&form.id){ form=blankForm(); renderTrades(); } $("#pasteZone").focus(); return; } }
   if((e.ctrlKey||e.metaKey)&&e.key==="Enter"&&isLogTab(curTab)){ e.preventDefault(); saveTrade(); return; }
   if(e.key==="Escape"&&isLogTab(curTab)&&form&&form.id){ form=blankForm(); renderTrades(); }
 });
 $("#tabs").addEventListener("click",function(e){ var b=e.target.closest("button"); if(b){ if(b.dataset.t!=="trades") dayFilter=null; showTab(b.dataset.t); } });
-$("#modeBtn").addEventListener("click", openChooser);
+$("#journalBtn").addEventListener("click", function(){ openJournals(); });
+$("#jManage").addEventListener("click", function(){ openJournals(); });
+$("#jAdd").addEventListener("click", function(){ openJournals(true); });
+$("#jList").addEventListener("click",function(e){ var b=e.target.closest("[data-j]"); if(b) openJournal(b.dataset.j); });
 $("#exportChip").addEventListener("click", openSettings);
 $("#settingsBtn").addEventListener("click", openSettings);
 $("#syncChip").addEventListener("click",function(){ if(!session) showSignIn(); else syncNow(); });
 window.addEventListener("beforeunload",function(e){ if((form&&form.dirty) || Object.keys(forms).some(function(k){ return forms[k]&&forms[k].dirty; })){ e.preventDefault(); e.returnValue=""; } });
 tickClock(); setInterval(tickClock,1000);
 openDB().then(migrateOldDB).then(function(){ return Promise.all([getAll("trades"),getAll("meta")]); }).then(function(r){
-  r[0].forEach(function(t){ if(!t.deleted) S.trades.set(t.id,t); }); r[1].forEach(function(m){ S.meta[m.key]=m.value; });
+  r[0].forEach(function(t){ if(!t.deleted && t.journalId) S.trades.set(t.id,t); }); r[1].forEach(function(m){ S.meta[m.key]=m.value; });
+  /* back to the journal this browser had open last */
+  openJ=S.meta.openJournal||FIRST_JOURNAL; settleJournals();
   bindTrades(); bindCalendar(); bindAnalytics(); bindAsk(); showTab("trades"); refreshExportChip();
-  /* a reload in the same tab goes back to the journal it was on; otherwise ask */
-  var sm=null; try{ sm=sessionStorage.getItem(MODE_KEY); }catch(e){}
-  if(sm==="live" || sm==="backtest") setMode(sm); else openChooser();
   if(navigator.storage&&navigator.storage.persist) navigator.storage.persist();
   initCloud();
 }).catch(function(e){
