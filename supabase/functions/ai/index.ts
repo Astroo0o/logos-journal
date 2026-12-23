@@ -577,7 +577,8 @@ Deno.serve(async (req) => {
   if (!user) return json({ error: "That sign-in has expired. Sign in again." }, 401, origin);
 
   let body: any;
-  try { body = await req.json(); } catch { return json({ error: "Malformed request." }, 400, origin); }
+  try { body = await req.json(); } catch { body = null; }
+  if (!body || typeof body !== "object") return json({ error: "Malformed request." }, 400, origin);
 
   const calls = await bumpUsage(user.id, 1, 0, 0);
   if (calls !== null && calls > MAX_CALLS_PER_DAY) {

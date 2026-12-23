@@ -25,8 +25,9 @@ A private trading journal. One HTML file, your own database behind it.
 | P&L / R / RR maths | `calc()` |
 | Contract sizing from the stop | `autoContracts()`, `applyAutoSize()`; the risk is in settings |
 | Win / loss / breakeven | `calc()`; the breakeven band (±R, default 0.2) is in settings as `beR` |
-| Choosing Live or Backtest (the opening screen and the pill in the top bar) | `openChooser()`, `chooserCardsHTML()`, `refreshChooser()`, `setMode()`, `mode`, `isBT()`, `liveTrades()`, `btTrades()`, `modeTrades()`, `numbers()`; needs `supabase/migrations/20261104130000_backtest.sql` |
-| Entry form and saving | `renderTrades()`, `saveTrade()` — Backtest is the same form and log, switched on `mode`; each side keeps its own draft in `forms` |
+| Journals: the sidebar list, the pop-up, add / rename / delete | `renderJournals()`, `openJournals()`, `openJournal()`, `saveJournals()`, `deleteJournal()`; the limit is `JOURNAL_MAX_N`; synced by `syncJournals()`; needs `supabase/migrations/20261223120000_journals.sql` |
+| Filling the form from a screenshot | `fillFromShot()`, `applyShot()`; the reader is `readShot()` and everything named `shot…`; off switch `SHOT_ON`; the text is read by the `shot` action in `supabase/functions/ai/index.ts` |
+| Entry form and saving | `renderTrades()`, `saveTrade()` — each journal keeps its own draft in `forms` |
 | Your setup list (add / take off) | `setupFieldInner()`, `addSetupFromBox()`, `removeSetup()`, `setupList()`; synced by `syncSetups()`; needs `supabase/migrations/20261104120000_user_setups.sql` |
 | State-of-mind buttons | `mindSegHTML()`; the moods are `MINDS` |
 | Fees, net P&L, exit time | `autoFees()`, `formTrade()`, `exitDtFrom()`, `heldMinutes()`; the rate is in settings; needs `supabase/migrations/20261103120000_entry_fields.sql` |
@@ -101,8 +102,10 @@ browser's cache, not in the HTML.
 
 ## The AI features
 
-Two of them, both off until you deploy the function below, and both additive —
-signed out, offline, or never deployed, the journal is exactly the journal it was.
+Three of them, all additive — signed out, offline, or never deployed, the journal
+is exactly the journal it was. **Reading a screenshot** is on (`SHOT_ON`) and needs
+only the function and `GROQ_API_KEY`; see *Changes, 23 Dec 2026*. **Labelling** and
+**Ask** are still off (`AI_ON`).
 
 **Labelling** (gear → *AI labelling*) reads the notes you already wrote and puts
 them into a fixed vocabulary: one of your setup codes, plus any of fourteen tags
@@ -260,6 +263,62 @@ what is set without printing the values.
 - **Free ceilings:** 500 MB database, 1 GB screenshots, 5 GB/month transfer.
 - **Needs a connection for first load on a new device.** A service worker would fix
   that and make it installable on a phone.
+
+---
+
+## Changes, 23 Dec 2026 — named journals, and autofill from a screenshot
+
+**Run `supabase/migrations/20261223120000_journals.sql` before publishing.** It adds
+the `journals` table and `trades.journal_id`. `toRow()` sends every field, so a page
+that writes it against a table without it fails every sync until it exists.
+
+**Live and Backtest are gone. There are up to five journals, named by you.**
+
+- **The page opens on the journal you had open last** in that browser. There is no
+  chooser screen any more.
+- **To change journal**, click its name in the sidebar. The pill beside the page
+  title, or `Alt B`, opens the pop-up where journals are added, renamed and deleted;
+  on a phone that is the only way across.
+- **It starts with one**, called *My journal*. The last one can't be deleted.
+- **Deleting a journal deletes its trades and screenshots**, on every device.
+- Each journal numbers its own trades and has its own calendar and analytics.
+  Settings and the setup list are shared. *Journals compared* in Analytics replaces
+  *Live against backtest*. Editing a trade shows a *Journal* box to move it.
+- **Trades from before this are not shown and not deleted.** They have no
+  `journal_id`; they are still in the `trades` table. An old export file still
+  imports, into whichever journal is open.
+- Two devices adding journals offline can end up with more than five. All of them
+  show; adding is off until you are under the limit.
+
+**Attach a DeepCharts screenshot and the form fills itself in**: direction,
+instrument, entry, stop, target, contracts and entry time. Risk and planned RR
+follow from those, as they always did.
+
+- **DeepCharts prints no prices on its position box**, only dollars, ticks, size and
+  R:R. So the page measures the box against the price scale, to the pixel, and Groq
+  is only asked to copy out the few labels. It never sees the whole chart, and is
+  never asked for a price it would have to work out.
+- **What it filled is edged in amber. Check it before saving.** Anything you typed
+  is left alone, and if it doesn't fit the box — the other direction, an entry
+  outside it — the stop and target stay blank and it says why. Taking the screenshot
+  off takes its numbers with it. *Read again* has another go.
+- **The exit is never filled in** — the box is the plan, not the result. *target* and
+  *stop* beside Exit fill it in one tap.
+- **Contracts are rounded down** (5.36 becomes 5), so the risk shown is a little under
+  the chart's.
+- **MGC or GC comes from the dollars per tick**, not the chart's name: a GC chart
+  sized in micros is logged as MGC. If that can't be worked out, both are left to you.
+- **The chart shows a time but no date.** Today is used, or yesterday if that time
+  hasn't happened yet today. Fix the date for an older trade. The time is taken as
+  your own clock's, so DeepCharts has to be set to the same time zone.
+- **Keep the price scale and the box in the picture.** Without the scale you still get
+  direction, size and instrument, and typing the entry places the stop and target.
+  Zoomed far out, the entry can be a tick off, and it says so.
+
+To turn it on: get a free key at [console.groq.com/keys](https://console.groq.com/keys),
+save it as `GROQ_API_KEY` under Supabase → Edge Functions → Secrets, and deploy the
+`ai` function. The model is `GROQ_VISION_MODEL` in that file. Groq retires image models
+often; when it does, the page says so and that one line needs its replacement.
 
 ---
 

@@ -984,7 +984,19 @@ function patchedJournals(patches, stamp){
   });
   return list;
 }
-function keepJournals(){ return quiet(["meta"],function(tx){ var m=tx.objectStore("meta"); m.put({key:"journals",value:S.meta.journals}); m.put({key:"openJournal",value:openJ}); }).catch(function(e){ console.warn("The journal list was not saved:", (e&&e.message)||e); }); }
+/* two copies of the list as one: the newer of each journal, `over` on a tie */
+function mergedJournals(base, over){
+  var list=(base||[]).slice(), at={}; list.forEach(function(j,i){ at[j.id]=i; });
+  (over||[]).forEach(function(j){ var i=at[j.id]; if(i===undefined){ at[j.id]=list.length; list.push(j); } else if((j.updatedAt||0)>=(list[i].updatedAt||0)) list[i]=j; });
+  return list;
+}
+/* Another tab may have changed the list on disk since this one read it, so what
+   is written is both. */
+function putJournals(tx, list){
+  var m=tx.objectStore("meta"), q=m.get("journals");
+  q.onsuccess=function(){ list=mergedJournals(q.result&&q.result.value, list); m.put({key:"journals",value:list}); S.meta.journals=mergedJournals(S.meta.journals, list); };
+}
+function keepJournals(){ return quiet(["meta"],function(tx){ putJournals(tx, S.meta.journals); tx.objectStore("meta").put({key:"openJournal",value:openJ}); }).catch(function(e){ console.warn("The journal list was not saved:", (e&&e.message)||e); }); }
 /* There is always at least one, and the open one is always one of them. */
 function settleJournals(){
   var had=S.meta.journals, open=openJ;
@@ -1163,9 +1175,18 @@ function switchForm(id, carry){
   if(id===openJ) return;
   var draft=form, was=openJ, waiting=forms[id];
   forms[was]=null; forms[id]=null; openJ=id; askLog=[];
-  if(carry && draft && draft.dirty && !(waiting&&waiting.dirty)){ draft.journalId=id; form=draft; return; }
+  if(carry && draft && (draft.dirty || draft.behind)){
+    /* one already waiting there stands behind it, and comes up once this is saved or cleared */
+    if(waiting && (waiting.dirty || waiting.behind)){ var last=draft; while(last.behind) last=last.behind; last.behind=waiting; }
+    draft.journalId=id; form=draft; return;
+  }
   if(!carry) forms[was]=draft;
   form=waiting||null;
+}
+/* what the form shows once the trade in it is finished with */
+function nextForm(){
+  var n=form&&form.behind; if(n) toast("Back to the other trade you hadn't saved.");
+  return n||blankForm();
 }
 function isLogTab(t){ return t==="trades"; }
 /* which log columns are switched off, and whether the picker is open */
@@ -1229,10 +1250,10 @@ function mindSegHTML(){
     return '<button type="button" data-mind="'+m[0]+'" aria-pressed="'+(form.mindset===m[0])+'">'+m[1]+'</button>'; }).join("")+'</div>';
 }
 /* re-size when entry, stop or instrument change; typing a size yourself turns this off */
-function applyAutoSize(){
-  if(!form.ctrAuto) return;
-  var n=autoContracts(form); if(n===null || n===form.contracts) return;
-  form.contracts=n; var el=$("#in-contracts"); if(el){ el.value=String(n); el.classList.remove("flag"); }
+function applyAutoSize(f){
+  f=f||form; if(!f.ctrAuto) return;
+  var n=autoContracts(f); if(n===null || n===f.contracts) return;
+  f.contracts=n; var el=$("#in-contracts"); if(el && f===form){ el.value=String(n); el.classList.remove("flag"); }
 }
 function ctrLabel(){
   if(!isNum(settings().riskUsd)) return "Contracts";
@@ -1409,11 +1430,12 @@ function onFormInput(e){
   else if(f==="instrument"){ form.instrument=el.value; applyAutoSize(); }
   else { var v=parseNum(el.value); if(el.value.trim()!=="" && (v===null || (f==="fees" && v<0))){ el.classList.add("flag"); return; } el.classList.remove("flag"); if(f==="contracts"&&v!==null) v=Math.max(0,Math.round(v)); form[f]=v;
     if(f==="contracts"){ if(form.ctrAuto){ form.ctrAuto=false; refreshCtrLabel(); } }
-    else if(f==="entry"||f==="stop"){ if(f==="entry") planFromEntry(); applyAutoSize(); } }
-  refreshResults();
+    else if(f==="entry"||f==="stop") applyAutoSize(); }
+  if(form.chart && (f==="instrument"||f==="entry")) layPlan(form); else { refreshResults(); refreshRead(form); }
 }
 function refreshCtrLabel(){ var l=$('label[for="in-contracts"]'); if(l) l.innerHTML=ctrLabel(); }
 function saveTrade(){
+  var f=form; if(f.saving) return;
   var msg=$("#formMsg"), ft=formTrade(form), c=calc(ft);
   var missing=[]; if(!form.dt) missing.push("date"); if(!form.direction) missing.push("direction"); if(!isNum(form.entry)) missing.push("entry"); if(!isNum(c.pnl)) missing.push("exit or P&L");
   if(missing.length){ msg.textContent="Needs "+missing.join(", ")+"."; return; }
@@ -1431,6 +1453,7 @@ function saveTrade(){
          aiTags: kept? (existing.aiTags||[]) : [], aiAt: kept? existing.aiAt : null,
          screenshots: form.shots.map(function(s){ return {id:s.id, w:s.w, h:s.h, bytes:s.bytes, at:s.at}; })};
   var fresh=form.shots.filter(function(s){ return s.blob; }), removed=form.removed.slice();
+  f.saving=true;
   write(function(tx){
     var is=tx.objectStore("images");
     fresh.forEach(function(s){ is.put({id:s.id, tradeId:t.id, blob:s.blob, type:"image/jpeg", w:s.w, h:s.h, bytes:s.bytes, at:s.at}); });
@@ -1441,9 +1464,13 @@ function saveTrade(){
     fresh.forEach(function(s){ urlCache.set(s.id, s.url); });
     S.trades.set(t.id,t); var n=numbers().get(t.id);
     var moved=!!existing && existing.journalId!==t.journalId;
-    form=blankForm(); renderTrades(); toast((moved?"Moved to "+journalNameOf(t.journalId)+" as #"+n : existing?"Trade #"+n+" updated" : "Trade #"+n+" saved")+" · "+fmtUSD(calc(t).pnl,true));
-    $("#pasteZone").focus();
-  }).catch(function(){});
+    /* you may have switched journal while it was being written: finish with the
+       form that was saved, not whichever one is up now */
+    if(form===f){ form=f.behind||blankForm(); renderTrades(); }
+    else Object.keys(forms).forEach(function(k){ if(forms[k]===f) forms[k]=f.behind||null; });
+    toast((moved?"Moved to "+journalNameOf(t.journalId)+" as #"+n : existing?"Trade #"+n+" updated" : "Trade #"+n+" saved")+" · "+fmtUSD(calc(t).pnl,true));
+    var z=$("#pasteZone"); if(z) z.focus();
+  }).catch(function(){ f.saving=false; });
 }
 function deleteTrade(id){
   var t=S.trades.get(id||(form&&form.id)); if(!t) return; var n=numbers().get(t.id);
@@ -1459,8 +1486,8 @@ function deleteTrade(id){
       S.trades.delete(t.id); S.meta.deletedSinceExport=(S.meta.deletedSinceExport||0)+1; saveMeta("deletedSinceExport", S.meta.deletedSinceExport);
       /* only a form that was editing this trade is cleared: deleting from a
          pop-up leaves whatever you were typing alone */
-      if(form && form.id===t.id) form=null;
-      Object.keys(forms).forEach(function(k){ if(forms[k] && forms[k].id===t.id) forms[k]=null; });
+      if(form && form.id===t.id) form=form.behind||null;
+      Object.keys(forms).forEach(function(k){ if(forms[k] && forms[k].id===t.id) forms[k]=forms[k].behind||null; });
       renderCurrent(); toast("Trade #"+n+" deleted.");
     }).catch(function(){});
   });
@@ -1481,14 +1508,18 @@ function addShots(files){
   });
 }
 /* ---------- filling the form from a screenshot ----------
-   readShot() (below) hands back what the DeepCharts position box says. It goes
-   into fields you have not touched; anything you typed stays. What it filled is
+   readShot() (below) hands back what the DeepCharts position box says, kept on
+   the form as `chart`. layPlan() puts it into the fields you have not touched,
+   and is run again from scratch whenever the chart, or a field it depends on,
+   changes; so nothing is left over from another picture, and a stop is never on
+   the wrong side of the trade. Anything you typed stays. What it filled is
    edged in amber until you type over it or save. The exit is never filled: the
    box is the plan, and how the trade ended is yours to say. */
 var FILL_NAMES={direction:"direction", instrument:"instrument", entry:"entry", stop:"stop", target:"target", contracts:"contracts", dt:"entry time"};
 function typedField(k, el){
   (form.touched||(form.touched={}))[k]=1;
   if(form.filled) delete form.filled[k];
+  if(k==="exit") form.exitAt=null;
   if(el) el.classList.remove("auto");
 }
 /* most trades end at one or the other, so each is one tap */
@@ -1504,56 +1535,83 @@ function showField(k){
 function readMsgHTML(){
   var r=form.read; if(!r) return "";
   if(r.busy) return '<span class="dots">Reading the screenshot</span>';
-  return (r.got.length? '<b>Filled in '+esc(r.got.join(", "))+'. Check before saving.</b> ' : '')+esc(r.notes.map(function(n){ return /[.!?]$/.test(n)? n : n+"."; }).join(" "))+
+  var got=Object.keys(FILL_NAMES).filter(function(k){ return (form.filled||{})[k]; });
+  var notes=r.notes.concat(form.chart? form.planNotes||[] : []); if(got.indexOf("dt")>=0) notes.push("The chart shows no date, so check the day");
+  return (got.length? '<b>Filled in '+esc(got.map(function(k){ return FILL_NAMES[k]; }).join(", "))+'. Check before saving.</b> ' : '')+esc(notes.map(function(n){ return /[.!?]$/.test(n)? n : n+"."; }).join(" "))+
     (form.shots.some(function(s){ return s.file; })? ' <button type="button" class="linkbtn" data-a="reread">Read again</button>' : '');
 }
-function refreshRead(f){ var p=$("#readMsg"); if(form!==f || !p) return; p.hidden=!f.read; p.innerHTML=readMsgHTML(); }
-/* A box whose prices could not be measured still gives its distances in ticks,
-   so typing the entry is enough to place the stop and the target. */
-function planFromEntry(){
-  var p=form.plan, I=INSTR[form.instrument]||INSTR.MGC, sg=form.direction==="long"?1:form.direction==="short"?-1:0;
-  if(!p || !sg || !isNum(form.entry)) return;
-  [["stop",isNum(p.stopTicks)? -p.stopTicks : null],["target",p.targetTicks]].forEach(function(x){
-    if(!isNum(x[1]) || (form.touched||{})[x[0]] || (form.id && !(form.filled||{})[x[0]] && form[x[0]]!=null)) return;
-    form[x[0]]=round(form.entry+sg*x[1]*I.tick,4); (form.filled||(form.filled={}))[x[0]]=1; showField(x[0]);
-  });
+function refreshRead(f){ var p=$("#readMsg"); if(form!==f || !p) return; var h=readMsgHTML(); p.hidden=!f.read; if(p.dataset.h!==h){ p.dataset.h=h; p.innerHTML=h; } }
+function layPlan(f){
+  var c=f.chart, touched=f.touched||(f.touched={}), old=f.filled||{}, was=f.was||(f.was={}), filled={}, notes=[], before={}, keys=Object.keys(FILL_NAMES).concat("exit");
+  var ended= f.exitAt && f.exit===f[f.exitAt];
+  keys.forEach(function(k){ before[k]=f[k]; });
+  Object.keys(old).forEach(function(k){ f[k]=was[k]; if(k==="contracts") f.ctrAuto=was.ctrAuto; });
+  /* on a trade already logged, only what is blank */
+  function put(k,v){ if(v==null || touched[k] || (f.id && f[k]!=null)) return false; was[k]=f[k]; f[k]=v; filled[k]=1; return true; }
+  if(c){
+    put("direction", c.direction); put("instrument", c.instrument); put("dt", c.dt);
+    var sg=f.direction==="long"?1:f.direction==="short"?-1:0;
+    if(c.direction && f.direction!==c.direction) notes.push("The box is "+c.direction+" and this trade is "+f.direction+", so the prices and contracts are yours to fill in");
+    else {
+      put("entry", c.entry);
+      if(c.entry==null){
+        /* prices that could not be measured still come with their distances in
+           ticks, so typing the entry places the stop and the target */
+        var tick=(INSTR[f.instrument]||INSTR.MGC).tick;
+        if(sg && isNum(f.entry)){
+          if(isNum(c.stopTicks)) put("stop", round(f.entry-sg*c.stopTicks*tick,4));
+          if(isNum(c.targetTicks)) put("target", round(f.entry+sg*c.targetTicks*tick,4));
+        }
+      }
+      /* a fill a few ticks from the box's line keeps the box's stop and target;
+         one beyond them belongs to some other trade */
+      else if(isNum(f.entry) && ((c.stop!=null && sg*(f.entry-c.stop)<=0) || (c.target!=null && sg*(c.target-f.entry)<=0))) notes.push("That entry is outside the box, so the stop and target are yours to fill in");
+      else { put("stop", c.stop); put("target", c.target); }
+      if(c.contracts!=null && c.instrument && f.instrument!==c.instrument) notes.push("The box was sized in "+c.instrument+", so check the contracts");
+      else { var auto=f.ctrAuto; if(put("contracts", c.contracts)){ was.ctrAuto=auto; f.ctrAuto=false; } }
+    }
+  }
+  f.filled=filled; f.planNotes=notes; if(Object.keys(filled).length) f.dirty=true;
+  applyAutoSize(f);
+  if(ended) f.exit=f[f.exitAt];
+  if(form!==f || !$("#in-entry")) return;
+  /* only what changed, so a field you are in the middle of is not rewritten */
+  keys.forEach(function(k){ if(f[k]!==before[k] || !!old[k]!==!!filled[k]) showField(k); });
+  refreshCtrLabel(); refreshResults(); refreshRead(f);
 }
 function fillFromShot(f, shot, again){
   if(!SHOT_ON || !shot.file || (f.read && f.read.busy && again)) return;
   /* one at a time, and the first picture with a position box on it settles it */
   f.queue=(f.queue||Promise.resolve()).then(function(){
-    if((!again && f.read && f.read.ok) || f.shots.indexOf(shot)<0) return;
-    var why=aiWhyNot(); if(why){ f.read={got:[], notes:["Screenshot not read. "+why]}; refreshRead(f); return; }
-    f.read={busy:1, got:[], notes:[]}; refreshRead(f);
+    if((!again && f.chart) || f.shots.indexOf(shot)<0) return;
+    function say(note){ f.read={of:shot.id, notes:[note]}; refreshRead(f); }
+    var why=aiWhyNot(); if(why) return say("Screenshot not read. "+why);
+    f.read={of:shot.id, busy:1, notes:[]}; refreshRead(f);
     return readShot(shot.file).then(function(res){
       if(f.shots.indexOf(shot)<0){ f.read=null; refreshRead(f); return; }   /* taken off while it was being read */
-      applyShot(f, res);
-    }).catch(function(e){ f.read={got:[], notes:["Screenshot not read. "+((e&&e.message)||e)]}; refreshRead(f); });
+      if(!res.ok) return say(res.error||"No position box found.");
+      applyShot(f, shot, res);
+    }).catch(function(e){ say("Screenshot not read. "+((e&&e.message)||e)); });
   });
 }
-function applyShot(f, res){
-  var x=res.fields||{}, raw=res.raw||{}, got=[], touched=f.touched||(f.touched={}), filled=f.filled||(f.filled={});
-  /* on a trade already logged, only what is blank or came from a screenshot */
-  function free(k){ return !touched[k] && (!f.id || f[k]==null || !!filled[k]); }
-  function put(k,v){ if(v==null || !free(k)) return; f[k]=v; filled[k]=1; got.push(FILL_NAMES[k]); }
-  if(res.ok){
-    put("direction", x.direction); put("instrument", x.instrument);
-    put("entry", x.entry); put("stop", x.stop); put("target", x.target);
-    if(x.contracts!=null && free("contracts")){ put("contracts", x.contracts); f.ctrAuto=false; }
-    /* The chart gives a clock time and no date. The day in the form stands,
-       unless that would put the entry in the future. */
-    if(x.time && !f.id && ISO_DT.test(f.dt||"")){
-      var d=f.dt.slice(0,10), now=nowDt(); if(d===now.slice(0,10) && x.time>now.slice(11,16)) d=addDays(d,-1);
-      put("dt", d+"T"+x.time);
-    }
-    f.plan= x.entry==null && (isNum(raw.stopTicks)||isNum(raw.targetTicks))? {stopTicks:raw.stopTicks, targetTicks:raw.targetTicks} : null;
-    if(got.length) f.dirty=true;
+function applyShot(f, shot, res){
+  var x=res.fields, raw=res.raw||{}, dt=null, now=nowDt();
+  /* The chart gives a clock time and no date: today, or yesterday if that is
+     still to come. Not the date in the form, which may have been open since
+     before midnight; and not while you are in the date box. */
+  if(x.time && !f.id && !(form===f && document.activeElement===$("#in-dt"))) dt=(x.time>now.slice(11,16)? addDays(now.slice(0,10),-1) : now.slice(0,10))+"T"+x.time;
+  f.chart=Object.assign({}, x, {dt:dt, stopTicks:raw.stopTicks, targetTicks:raw.targetTicks}); f.chartOf=shot.id;
+  f.read={of:shot.id, notes:res.notes||[]};
+  layPlan(f);
+}
+/* a screenshot taken off takes what it filled with it, and the next one is read */
+function dropShot(f, s){
+  if(f.read && f.read.of===s.id && !f.read.busy) f.read=null;
+  if(f.chartOf===s.id){
+    f.chart=f.chartOf=null; layPlan(f);
+    var n=f.shots.filter(function(x){ return x.file; })[0]; if(n) fillFromShot(f, n);
   }
-  f.read={ok:!!res.ok, got:got, notes:(res.ok? [] : [res.error||"No position box found."]).concat(res.notes||[])};
-  if(form!==f || !$("#in-entry")) return;
-  if(f.plan) planFromEntry();
-  Object.keys(FILL_NAMES).forEach(showField);
-  refreshCtrLabel(); refreshResults(); refreshRead(f);
+  refreshRead(f);
 }
 function imagesFrom(dt){
   var out=[]; if(!dt) return out;
@@ -1567,7 +1625,7 @@ function imagesFrom(dt){
 function editTrade(id){
   var t=S.trades.get(id); if(!t) return;
   var j=t.journalId, cur= j===openJ? form : forms[j];
-  var go=function(){ if(j!==openJ) openJournal(j, true); if(curTab!=="trades") showTab("trades"); form=formFromTrade(t); renderTrades(); window.scrollTo({top:0,behavior:"instant"}); var el=$("#in-exit"); if(el) el.focus({preventScroll:true}); };
+  var go=function(){ if(j!==openJ) openJournal(j, true); if(curTab!=="trades") showTab("trades"); var behind=form&&form.behind; form=formFromTrade(t); form.behind=behind; renderTrades(); window.scrollTo({top:0,behavior:"instant"}); var el=$("#in-exit"); if(el) el.focus({preventScroll:true}); };
   if(cur && cur.dirty && cur.id!==id) confirmBox("Discard the trade you're entering?", "It hasn't been saved.", "Discard").then(function(ok){ if(ok) go(); }); else go();
 }
 /* Clicking a logged trade opens this: everything about it, read-only, with the
@@ -1618,8 +1676,8 @@ function bindTrades(){
     saveMeta("hiddenCols",hc).catch(function(){}); renderTrades();
   });
   v.addEventListener("click", function(e){
-    var rm=e.target.closest("[data-rm]"); if(rm){ e.stopPropagation(); var s=form.shots.splice(+rm.dataset.rm,1)[0]; if(s && !s.blob) form.removed.push(s.id); form.dirty=true; var z=$("#pasteZone"), fi=$("#fileIn"); z.className="paste"+(form.shots.length>1?" many":""); z.innerHTML=shotsInner(); z.appendChild(fi); hydrate(z); return; }
-    var dir=e.target.closest("#dirSeg button"); if(dir){ form.direction=dir.dataset.v; form.dirty=true; typedField("direction"); planFromEntry(); $$("#dirSeg button").forEach(function(b){ b.setAttribute("aria-pressed", b===dir); }); refreshResults(); return; }
+    var rm=e.target.closest("[data-rm]"); if(rm){ e.stopPropagation(); var s=form.shots.splice(+rm.dataset.rm,1)[0]; if(s && !s.blob) form.removed.push(s.id); form.dirty=true; if(s) dropShot(form,s); var z=$("#pasteZone"), fi=$("#fileIn"); z.className="paste"+(form.shots.length>1?" many":""); z.innerHTML=shotsInner(); z.appendChild(fi); hydrate(z); return; }
+    var dir=e.target.closest("#dirSeg button"); if(dir){ form.direction=dir.dataset.v; form.dirty=true; typedField("direction"); showField("direction"); if(form.chart) layPlan(form); else refreshResults(); return; }
     var srm=e.target.closest("[data-setup-rm]"); if(srm){ removeSetup(srm.dataset.setupRm); return; }
     var su=e.target.closest("#setupSeg [data-setup]"); if(su){ var k=su.dataset.setup; form.setup= form.setup===k? null : k; form.dirty=true;
       $$("#setupSeg [data-setup]").forEach(function(b){ b.setAttribute("aria-pressed", b.dataset.setup===form.setup); });
@@ -1629,11 +1687,11 @@ function bindTrades(){
     var a=e.target.closest("[data-a]");
     if(a){ var act=a.dataset.a;
       if(act==="save") saveTrade();
-      else if(act==="clear"||act==="cancel"){ form=blankForm(); renderTrades(); }
+      else if(act==="clear"||act==="cancel"){ form=nextForm(); renderTrades(); }
       else if(act==="delete") deleteTrade();
       else if(act==="unfilter"){ dayFilter=null; renderTrades(); }
-      else if(act==="ctrauto"){ form.ctrAuto=true; applyAutoSize(); refreshCtrLabel(); refreshResults(); }
-      else if(act==="exitat"){ e.preventDefault(); form.exit=form[a.dataset.at]; form.dirty=true; showField("exit"); refreshResults(); }
+      else if(act==="ctrauto"){ typedField("contracts",$("#in-contracts")); form.ctrAuto=true; applyAutoSize(); refreshCtrLabel(); refreshResults(); }
+      else if(act==="exitat"){ e.preventDefault(); form.exit=form[a.dataset.at]; form.exitAt=a.dataset.at; form.dirty=true; showField("exit"); refreshResults(); }
       else if(act==="reread"){ var last=form.shots.filter(function(s){ return s.file; }).slice(-1)[0]; if(last) fillFromShot(form, last, true); }
       else if(act==="setupadd") addSetupFromBox();
       else if(act==="setupedit"){ setupEdit=!setupEdit; refreshSetupField(); }
@@ -1989,9 +2047,11 @@ function shotCombine(box, axis, rows, time, times, reply){
     raw[odd===tg?"rewardUsd":"riskUsd"]=null; raw[odd===tg?"targetTicks":"stopTicks"]=null;
     notes.push("One label was hard to read, so check the "+(!dir? "stop and target" : odd===tg? "target" : "stop"));
   }
-  F.instrument=byUsd||(sized.length? null : bySym);
+  /* The chart's name is not enough: micros are sized on a GC chart too, and
+     taking one for the other is ten times the risk. */
+  F.instrument=byUsd;
   if(byUsd && bySym && byUsd!==bySym) notes.push("Sized in "+byUsd+", though the chart is "+bySym);
-  if(sized.length && !byUsd) notes.push(symbol&&!bySym? symbol+" isn't an instrument in this journal" : "The size and dollar amounts don't match, so check the instrument and contracts");
+  if(!byUsd) notes.push(symbol&&!bySym? symbol+" isn't an instrument in this journal" : sized.length? "The size and dollar amounts don't match, so check the instrument and contracts" : "The size couldn't be confirmed, so check the instrument and contracts");
   if(F.instrument && mid.qty){
     F.contracts=Math.max(1,Math.floor(mid.qty+1e-6));
     if(Math.abs(F.contracts-mid.qty)>0.001) notes.push(mid.qty+" contracts on the chart, "+(mid.qty<1? "raised" : "rounded down")+" to "+F.contracts);
@@ -2553,12 +2613,12 @@ function doImport(file){
          seen, and a file's trades carry the time they were last edited, often
          months ago — so they would be skipped there even once uploaded. Tags read
          from unchanged notes stay current rather than turning stale. */
-      if(cloudOn()){ var stamp=Date.now(); use=use.map(function(t){ return Object.assign({}, t, {updatedAt:stamp, aiAt:(isNum(t.aiAt) && t.aiAt>=(t.updatedAt||0))? stamp : t.aiAt}); }); }
+      if(cloudOn()){ var stamp=Date.now(); use=use.map(function(t,i){ return Object.assign({}, t, {updatedAt:stamp+i, aiAt:(isNum(t.aiAt) && t.aiAt>=(t.updatedAt||0))? stamp+i : t.aiAt}); }); }
       var placed=placeImported(use, data.journals); use=placed.use;
       var imgs=Array.isArray(data.images)? data.images : [];
       return write(function(tx){
         var ts=tx.objectStore("trades"), is=tx.objectStore("images");
-        if(placed.journals) tx.objectStore("meta").put({key:"journals",value:placed.journals});
+        if(placed.journals) putJournals(tx, placed.journals);
         conflicts.forEach(function(c){ if(dec[c.imp.id]!=="imp") return; var keep={}; (c.imp.screenshots||[]).forEach(function(s){ keep[s.id]=1; }); (c.local.screenshots||[]).forEach(function(s){ if(!keep[s.id]) is.delete(s.id); }); });
         use.forEach(function(t){ ts.put(cloudOn()? Object.assign({}, t, {_dirty:1}) : t); });
         imgs.forEach(function(im){
@@ -2567,7 +2627,6 @@ function doImport(file){
           var bin=atob(String(im.data).split(",")[1]||""), arr=new Uint8Array(bin.length); for(var i=0;i<bin.length;i++) arr[i]=bin.charCodeAt(i);
           is.put({id:im.id, tradeId:im.tradeId, blob:new Blob([arr],{type:im.type||"image/jpeg"}), type:im.type||"image/jpeg", w:im.w, h:im.h, bytes:im.bytes, at:im.at}); });
       }, "The import").then(function(){
-        if(placed.journals) S.meta.journals=placed.journals;
         /* names from the file's setup list join yours; nothing on yours is taken off */
         var mine=setupList(), add=(Array.isArray(data.setups)? data.setups : []).map(cleanSetup).filter(function(s){ return s && !hasSetup(mine,s) && (mine.push(s), true); });
         if(add.length) saveSetups(mine.slice(0,SETUP_MAX_N)).catch(function(){});
@@ -2696,7 +2755,8 @@ function doReset(){
     write(function(tx){
       if(!cloudOn()){ clearCache(tx); return; }
       var ts=tx.objectStore("trades"), is=tx.objectStore("images");
-      all.forEach(function(t){ (t.screenshots||[]).forEach(function(s){ is.delete(s.id); }); ts.put(Object.assign({},t,{deleted:true,updatedAt:now,_dirty:1})); });
+      /* a time each, because other devices fetch these a thousand at a time by edit time */
+      all.forEach(function(t,i){ (t.screenshots||[]).forEach(function(s){ is.delete(s.id); }); ts.put(Object.assign({},t,{deleted:true,updatedAt:now+i,_dirty:1})); });
     }, "The reset").then(function(){
       if(cloudOn()) syncNow();
       S.trades=new Map(); urlCache.forEach(function(u){ URL.revokeObjectURL(u); }); urlCache.clear(); form=null; forms={}; renderCurrent(); refreshExportChip();
@@ -2765,7 +2825,9 @@ function setSyncChip(state, detail){
 }
 
 function toRow(t){
-  return {id:t.id, user_id:uid(), dt:t.dt, exit_dt:t.exitDt||null, instrument:t.instrument, setup:t.setup, mindset:t.mindset||null, direction:t.direction, journal_id:t.journalId||null, backtest:false, missed:false,
+  return {id:t.id, user_id:uid(), dt:t.dt, exit_dt:t.exitDt||null, instrument:t.instrument, setup:t.setup, mindset:t.mindset||null, direction:t.direction, journal_id:t.journalId||null,
+          /* only a trade from before journals still has this, and keeps it */
+          backtest:!t.journalId && !!(t.backtest||t.missed), missed:false,
           entry:t.entry, stop:t.stop, target:t.target, exit:t.exit, contracts:t.contracts, fees:isNum(t.fees)? t.fees : null,
           pnl_override:t.pnlOverride, notes:t.notes||"", screenshots:t.screenshots||[],
           ai_tags:t.aiTags||[], ai_at:t.aiAt||null,
@@ -2835,13 +2897,13 @@ function pushPending(){
 }
 
 /* ---------- pull ---------- */
-function mergeRows(rows){
+function mergeRows(rows, keepMark){
   if(!rows||!rows.length) return Promise.resolve(0);
   return getAll("trades").then(function(all){
     var local={}; all.forEach(function(t){ local[t.id]=t; });
     var top=S.meta.syncWatermark||0, apply=[];
     rows.forEach(function(r){
-      var t=fromRow(r); if((t.updatedAt||0)>top) top=t.updatedAt||0;
+      var t=fromRow(r); if(!keepMark && (t.updatedAt||0)>top) top=t.updatedAt||0;
       if(!t.journalId) return;   /* from before journals: it stays in the database, unread */
       var l=local[t.id];
       /* one person, so newest edit wins; an un-pushed local edit of the same age keeps priority */
@@ -2895,45 +2957,71 @@ function syncSetups(){
   }).catch(function(e){ console.warn("Setup list did not sync:", (e&&e.message)||e); return false; });
 }
 /* The journal list: one row per journal, newest change wins, deletions included.
-   Like the setups, a failure is logged and left for the next pass. It runs after
-   the trades are down, so what is here is what there is: a trade whose journal
-   is gone was logged on a device that had not heard, and the journal comes back
-   rather than taking the trade with it. Resolves to whether anything changed. */
-function syncJournals(){
+   Like the setups, a failure is logged and left for the next pass.
+   The order in a sync matters. A new or renamed journal goes up before the
+   trades, so no device sees a trade whose journal it can't name; a deleted one
+   goes up after them, so none sees the journal gone and its trades still there. */
+function readJournals(){
   return sb.from("journals").select("id,name,created_at,updated_at,deleted").eq("user_id",uid()).then(function(r){
     if(r.error) throw r.error;
-    var before=JSON.stringify(S.meta.journals), was=openJ, list=(S.meta.journals||[]).slice(), at={};
-    list.forEach(function(j,i){ at[j.id]=i; });
-    (r.data||[]).forEach(function(row){
+    var rows=[]; (r.data||[]).forEach(function(row){
       var name=cleanJournalName(row.name); if(!SAFE_ID.test(row.id||"") || !name) return;
-      var v={id:row.id, name:name, createdAt:+row.created_at||0, updatedAt:+row.updated_at||0, deleted:!!row.deleted, dirty:0}, i=at[v.id];
-      if(i===undefined){ at[v.id]=list.length; list.push(v); }
-      else if(v.updatedAt>=(list[i].updatedAt||0)) list[i]=v;
+      rows.push({id:row.id, name:name, createdAt:+row.created_at||0, updatedAt:+row.updated_at||0, deleted:!!row.deleted, dirty:0}); });
+    return pushJournals(mergedJournals(S.meta.journals, rows).filter(function(j){ return j.dirty && !j.deleted; })).then(function(){ return rows; });
+  }).catch(function(e){ console.warn("Journals did not sync:", (e&&e.message)||e); return null; });
+}
+function pushJournals(up){
+  if(!up.length) return Promise.resolve();
+  return sb.from("journals").upsert(up.map(function(j){ return {user_id:uid(), id:j.id, name:j.name, created_at:j.createdAt||null, updated_at:j.updatedAt||0, deleted:!!j.deleted}; })).then(function(r){
+    if(r.error){ console.warn("Journals did not go up:", r.error.message||r.error); return; }
+    /* only clear the flag on one that didn't change while it was going up */
+    var sent={}; up.forEach(function(j){ sent[j.id]=j; });
+    S.meta.journals=S.meta.journals.map(function(j){ var u=sent[j.id]; return u && u.updatedAt===j.updatedAt && u.name===j.name && !!u.deleted===!!j.deleted? Object.assign({}, j, {dirty:0}) : j; });
+    return keepJournals();
+  });
+}
+/* The trades of a deleted journal that the database has as deleted too. They can
+   carry an edit time this device has already read past, so a pull misses them. */
+function pullDeletedOf(id, from){
+  return sb.from("trades").select("*").eq("journal_id",id).eq("deleted",true).gt("updated_at",from||0).order("updated_at",{ascending:true}).then(function(r){
+    if(r.error) throw r.error;
+    return mergeRows(r.data, true).then(function(n){
+      var last=r.data.length>=1000? +r.data[r.data.length-1].updated_at : 0;
+      return last>(from||0)? pullDeletedOf(id, last).then(function(m){ return n+m; }) : n; }); });
+}
+/* `rows` is the list as readJournals() found it. It runs after the trades are
+   down, so what is here is what there is. A trade still in a deleted journal was
+   logged on a device that had not heard, and the journal comes back rather than
+   taking the trade with it. Resolves to whether anything changed. */
+function syncJournals(rows){
+  if(!rows) return Promise.resolve(false);
+  function orphans(list){ var live={}, out={}; list.forEach(function(j){ live[j.id]=!j.deleted; }); S.trades.forEach(function(t){ if(!live[t.journalId]) out[t.journalId]= live[t.journalId]===undefined? "unknown" : "deleted"; }); return out; }
+  var list=mergedJournals(S.meta.journals, rows), o=orphans(list), pulled=0;
+  return Object.keys(o).filter(function(id){ return o[id]==="deleted"; }).reduce(function(p,id){ return p.then(function(){ return pullDeletedOf(id); }).then(function(n){ pulled+=n; }); }, Promise.resolve()).then(function(){
+    var before=JSON.stringify(S.meta.journals), was=openJ, back={}, late=[], stamp=Date.now();
+    S.meta.journals=mergedJournals(S.meta.journals, rows); o=orphans(S.meta.journals);
+    Object.keys(o).forEach(function(id){
+      if(o[id]==="deleted"){ back[id]=1; return; }
+      /* One this device has not heard of yet. It gets a name here only, never
+         sent up and older than anything, so the real one replaces it. */
+      S.meta.journals=S.meta.journals.concat({id:id, name:"Recovered", createdAt:stamp, updatedAt:0, deleted:false, dirty:0}); syncAgain=true;
     });
-    S.meta.journals=list;
-    var lost={}, late=[]; S.trades.forEach(function(t){ if(!journalById(t.journalId)){ lost[t.journalId]=1; late.push(t); } });
-    lost=Object.keys(lost).map(function(id){ return at[id]===undefined? {id:id, name:"Recovered"} : {id:id, deleted:false}; });
-    if(lost.length) S.meta.journals=patchedJournals(lost, Date.now());
+    if(Object.keys(back).length) S.meta.journals=patchedJournals(Object.keys(back).map(function(id){ return {id:id, deleted:false}; }), stamp);
     settleJournals();
+    /* the form on screen went with its journal: show the one there is now, or
+       Save would store something other than what you are looking at */
+    if(openJ!==was) renderCurrent();
     /* Those trades are older than the deletion, and the other devices have read
        past that point, so they go up again with a new edit time to be seen. */
-    var stamp=Date.now(); late=late.map(function(t,i){ return Object.assign({}, t, {updatedAt:stamp+i, aiAt:(isNum(t.aiAt) && t.aiAt>=(t.updatedAt||0))? stamp+i : t.aiAt}); });
+    S.trades.forEach(function(t){ if(back[t.journalId]) late.push(t); });
+    late=late.map(function(t,i){ return Object.assign({}, t, {updatedAt:stamp+i, aiAt:(isNum(t.aiAt) && t.aiAt>=(t.updatedAt||0))? stamp+i : t.aiAt}); });
     late.forEach(function(t){ S.trades.set(t.id,t); });
     if(late.length) syncAgain=true;
-    var changed=before!==JSON.stringify(S.meta.journals) || was!==openJ;
-    var up=S.meta.journals.filter(function(j){ return j.dirty; });
-    return (late.length? quiet(["trades"],function(tx){ var ts=tx.objectStore("trades"); late.forEach(function(t){ ts.put(Object.assign({},t,{_dirty:1})); }); }) : Promise.resolve()).then(function(){
-      return changed? keepJournals() : null;
-    }).then(function(){
-      if(!up.length) return changed;
-      return sb.from("journals").upsert(up.map(function(j){ return {user_id:uid(), id:j.id, name:j.name, created_at:j.createdAt||null, updated_at:j.updatedAt||0, deleted:!!j.deleted}; })).then(function(r2){
-        if(r2.error){ console.warn("Journals did not go up:", r2.error.message||r2.error); return changed; }
-        /* only clear the flag on one that didn't change while it was going up */
-        var sent={}; up.forEach(function(j){ sent[j.id]=j; });
-        S.meta.journals=S.meta.journals.map(function(j){ return sent[j.id]===j? Object.assign({}, j, {dirty:0}) : j; });
-        return keepJournals().then(function(){ return changed; });
-      });
-    });
+    var changed=pulled>0 || before!==JSON.stringify(S.meta.journals) || was!==openJ;
+    return (late.length? quiet(["trades"],function(tx){ var ts=tx.objectStore("trades"); late.forEach(function(t){ ts.put(Object.assign({},t,{_dirty:1})); }); }) : Promise.resolve())
+      .then(function(){ return changed? keepJournals() : null; })
+      .then(function(){ return pushJournals(S.meta.journals.filter(function(j){ return j.dirty; })); })
+      .then(function(){ return changed; });
   }).catch(function(e){ console.warn("Journals did not sync:", (e&&e.message)||e); return false; });
 }
 function syncNow(){
@@ -2941,8 +3029,9 @@ function syncNow(){
   if(syncing){ syncAgain=true; return Promise.resolve(0); }
   if(!navigator.onLine){ setSyncChip("offline"); return Promise.resolve(0); }
   syncing=true; syncAgain=false; setSyncChip("sync");
-  return pushPending().then(pullRemote).then(function(n){
-    return syncJournals().then(function(changed){ if(changed) renderJournals(); return n || (changed?1:0); });
+  var list;
+  return readJournals().then(function(rows){ list=rows; return pushPending(); }).then(pullRemote).then(function(n){
+    return syncJournals(list).then(function(changed){ if(changed) renderJournals(); return n || (changed?1:0); });
   }).then(function(n){
     return syncSetups().then(function(changed){ if(changed && isLogTab(curTab) && form) refreshSetupField(); return n; });
   }).then(function(n){
@@ -3418,8 +3507,7 @@ function renderJournals(){
 }
 /* The change is on screen once it is on disk; write() has already said so if it isn't. */
 function saveJournals(list, extra){
-  return write(function(tx){ tx.objectStore("meta").put({key:"journals",value:list}); if(extra) extra(tx); }, "The journal list").then(function(){
-    S.meta.journals=list; if(cloudOn()) syncNow(); });
+  return write(function(tx){ putJournals(tx, list); if(extra) extra(tx); }, "The journal list").then(function(){ if(cloudOn()) syncNow(); });
 }
 /* why a name can't be used, or null */
 function journalNameTrouble(name, except){
@@ -3555,9 +3643,9 @@ document.addEventListener("keydown",function(e){
        claims 1..VIEWS.length, so a new tab silently swallows this number */
     if(n===VIEWS.length+1){ e.preventDefault(); openSettings(); return; }
     if(e.key.toLowerCase()==="b"){ e.preventDefault(); openJournals(); return; }
-    if(e.key.toLowerCase()==="n"){ e.preventDefault(); if(!isLogTab(curTab)) showTab("trades"); if(form&&form.id){ form=blankForm(); renderTrades(); } $("#pasteZone").focus(); return; } }
+    if(e.key.toLowerCase()==="n"){ e.preventDefault(); if(!isLogTab(curTab)) showTab("trades"); if(form&&form.id){ form=nextForm(); renderTrades(); } $("#pasteZone").focus(); return; } }
   if((e.ctrlKey||e.metaKey)&&e.key==="Enter"&&isLogTab(curTab)){ e.preventDefault(); saveTrade(); return; }
-  if(e.key==="Escape"&&isLogTab(curTab)&&form&&form.id){ form=blankForm(); renderTrades(); }
+  if(e.key==="Escape"&&isLogTab(curTab)&&form&&form.id){ form=nextForm(); renderTrades(); }
 });
 $("#tabs").addEventListener("click",function(e){ var b=e.target.closest("button"); if(b){ if(b.dataset.t!=="trades") dayFilter=null; showTab(b.dataset.t); } });
 $("#journalBtn").addEventListener("click", function(){ openJournals(); });
