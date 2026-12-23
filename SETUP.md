@@ -315,6 +315,11 @@ follow from those, as they always did.
   direction, size and instrument, and typing the entry places the stop and target.
   Zoomed far out, the entry can be a tick off, and it says so.
 
+**Publishing is a push to `main`.** The Cloudflare project `gcjournal` is connected to
+this repository and deploys `main` by itself; other branches get a preview address.
+There is no zip to upload, and `tools/publish.ps1` is only needed if that connection
+is ever removed.
+
 To turn it on: get a free key at [console.groq.com/keys](https://console.groq.com/keys),
 save it as `GROQ_API_KEY` under Supabase → Edge Functions → Secrets, and deploy the
 `ai` function. The model is `GROQ_VISION_MODEL` in that file. Groq retires image models
