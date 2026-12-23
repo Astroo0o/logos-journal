@@ -53,9 +53,9 @@ A private trading journal. One HTML file, your own database behind it.
 py tools/serve.py
 ```
 
-Open `http://localhost:8123`, press F12, watch the Console for red errors. Click
-**Work offline** at the sign-in prompt — you get the full app on local data without
-spending one of your two hourly magic-link emails.
+Open `http://localhost:8123`, press F12, watch the Console for red errors. The
+journal only works signed in, so this uses one of your two hourly magic-link emails
+the first time; after that the browser stays signed in. It is your real data.
 
 > Use `tools/serve.py`, not `py -m http.server`. It sends the same headers
 > Cloudflare will, including the Content-Security-Policy, so a CSP mistake breaks
@@ -88,22 +88,20 @@ browser's cache, not in the HTML.
 
 ## How it behaves
 
-- **Log a trade** → saved locally first, pushed immediately, on your other devices
-  within a second or two.
-- **No signal** → still works. The header chip reads *Offline* and changes queue up.
+- **Log a trade** → pushed immediately, on your other devices within a second or two.
+- **No signal, or signed out** → the journal is covered and can't be used. Whatever
+  you were typing is still in the form when the connection is back. If an upload
+  fails while you are connected, the trade is kept and tried again.
 - **Screenshots** → in a private bucket; downloaded on demand the first time you open
   that trade on a device, then cached.
 - **Conflicts** → newest edit wins, by timestamp.
 - **Deleting** → writes a tombstone so the deletion reaches your other devices.
 - **Header chips** → save state, sync state, export state, and the settings gear.
-- **The AI features** → the only part that needs a connection *and* a signed-in
-  session. Offline or signed out they say so and the rest of the journal carries
-  on as normal.
 
 ## The AI features
 
-Three of them, all additive — signed out, offline, or never deployed, the journal
-is exactly the journal it was. **Reading a screenshot** is on (`SHOT_ON`) and needs
+Three of them, all additive — with the function never deployed, the journal is
+exactly the journal it was. **Reading a screenshot** is on (`SHOT_ON`) and needs
 only the function and `GROQ_API_KEY`; see *Changes, 23 Dec 2026*. **Labelling** and
 **Ask** are still off (`AI_ON`).
 
@@ -287,8 +285,10 @@ that writes it against a table without it fails every sync until it exists.
 - **Trades from before this are not shown and not deleted.** They have no
   `journal_id`; they are still in the `trades` table. An old export file still
   imports, into whichever journal is open.
-- Two devices adding journals offline can end up with more than five. All of them
-  show; adding is off until you are under the limit.
+- Two devices adding journals at the same moment can end up with more than five. All
+  of them show; adding is off until you are under the limit.
+- **Online only.** *Work offline* is gone: with no connection, or signed out, nothing
+  can be added, changed or deleted. See `notConnected()` and `showConnection()`.
 
 **Attach a DeepCharts screenshot and the form fills itself in**: direction,
 instrument, entry, stop, target, contracts and entry time. Risk and planned RR

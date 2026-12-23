@@ -1072,8 +1072,11 @@ function idb(stores, mode, fn){
 function getAll(st){ return idb([st],"readonly",function(tx){ return tx.objectStore(st).getAll(); }); }
 function getOne(st,k){ return idb([st],"readonly",function(tx){ return tx.objectStore(st).get(k); }); }
 function isQuota(e){ return e && (e.name==="QuotaExceededError" || /quota/i.test(e.message||"")); }
-/* every write goes through here; a failure is shown, never swallowed */
+/* every write goes through here; a failure is shown, never swallowed. The journal
+   is online only: a change is refused unless it can go up straight away. */
 function write(fn, what){
+  var why=notConnected();
+  if(why){ setSaveChip("fail"); showBanner("save", what+" was NOT saved: "+why); return Promise.reject(new Error(why)); }
   setSaveChip("saving");
   return idb(["trades","images","meta"],"readwrite",fn).then(function(){ clearBanner("save"); setSaveChip("ok"); refreshExportChip(); })
   .catch(function(e){
@@ -2810,6 +2813,37 @@ function cloudOn(){ return !!(CLOUD.url && CLOUD.anon); }
 function quiet(stores, fn){ return idb(stores,"readwrite",fn); }
 function uid(){ return session && session.user && session.user.id; }
 
+/* ---------- online only ----------
+   Signed out, the sign-in box covers the page; with no connection, this does.
+   It sits over everything rather than replacing it, so what you were typing is
+   still in the form when the connection is back. */
+function notConnected(){
+  if(!cloudOn()) return null;
+  return !navigator.onLine? "you're offline." : !session? "you're not signed in." : null;
+}
+var cloudStuck=null;   /* why the database couldn't be reached at all when the page opened */
+function showConnection(){
+  var el=document.getElementById("offline"), off=cloudOn() && (!navigator.onLine || !!cloudStuck), app=$(".app");
+  app.inert=off;
+  if(!off){ if(el) el.remove(); return; }
+  if(!el){
+    el=document.createElement("div"); el.className="modal"; el.id="offline";
+    el.innerHTML='<div class="box" role="alertdialog" aria-modal="true" aria-labelledby="offT" aria-describedby="offP"><h3 id="offT"></h3><p class="muted" id="offP"></p><div class="row" style="margin-top:12px"><span class="spacer"></span><button class="btn primary">Try again</button></div></div>';
+    $("button",el).addEventListener("click", retryConnection);
+    document.body.appendChild(el);
+  }
+  $("#offT",el).textContent= navigator.onLine? "Can't reach the database" : "You're offline";
+  $("#offP",el).textContent="The journal needs a connection."+((form&&form.dirty)? " What you were typing is still here." : "");
+  $("button",el).focus();
+}
+function retryConnection(){
+  if(!navigator.onLine){ showConnection(); return; }
+  /* the page never got as far as starting, so start it again */
+  if(cloudStuck){ location.reload(); return; }
+  showConnection(); clearBanner("save"); lookedBack=false;
+  if(session) syncNow(); else if(sb) showSignIn();
+}
+
 function setSyncChip(state, detail){
   var c=$("#syncChip"); if(!c) return;
   if(!cloudOn()){ c.hidden=true; return; }
@@ -2820,7 +2854,7 @@ function setSyncChip(state, detail){
   var m=map[state]||map.ok;
   c.setAttribute("data-s", m[0]); t.textContent=m[1];
   c.setAttribute("data-short", state==="ok"||!map[state]? "Synced" : m[1]);
-  c.title = detail || (state==="offline" ? "Saved here. This will upload when you reconnect."
+  c.title = detail || (state==="offline" ? "No connection."
           : state==="out" ? "Click to sign in." : state==="fail" ? "Click to retry." : "Click to sync now.");
 }
 
@@ -2906,6 +2940,7 @@ function mergeRows(rows, keepMark){
       var t=fromRow(r); if(!keepMark && (t.updatedAt||0)>top) top=t.updatedAt||0;
       if(!t.journalId) return;   /* from before journals: it stays in the database, unread */
       var l=local[t.id];
+      if(t.deleted && !l) return;
       /* one person, so newest edit wins; an un-pushed local edit of the same age keeps priority */
       if(l && (l.updatedAt||0)>=(t.updatedAt||0)) return;
       apply.push(t);
@@ -2923,11 +2958,18 @@ function mergeRows(rows, keepMark){
 }
 /* The API hands over at most a thousand rows at a time, and the journals are
    only settled once every trade is in, so a full page is followed by the next. */
-function pullRemote(){
-  var from=S.meta.syncWatermark||0;
+/* A row carries the time it was edited, not the time it arrived, so one whose
+   upload was held up can land behind what this device has already read. Each pull
+   therefore looks back ten minutes, and the first after opening or reconnecting a
+   week; rows it already has are passed over. */
+var lookedBack=false;
+function pullRemote(from){
+  if(from===undefined) from=Math.max(0, (S.meta.syncWatermark||0)-(lookedBack? 600000 : 7*86400000));
   return sb.from("trades").select("*").gt("updated_at", from)
     .order("updated_at",{ascending:true}).then(function(r){ if(r.error) throw r.error; return mergeRows(r.data).then(function(n){
-      return r.data.length>=1000 && S.meta.syncWatermark>from? pullRemote().then(function(m){ return n+m; }) : n; }); });
+      var last=r.data.length>=1000? +r.data[r.data.length-1].updated_at : 0;
+      if(last>from) return pullRemote(last).then(function(m){ return n+m; });
+      lookedBack=true; return n; }); });
 }
 
 /* A save made while a sync is already running used to be skipped and wait for
@@ -3030,7 +3072,7 @@ function syncNow(){
   if(!navigator.onLine){ setSyncChip("offline"); return Promise.resolve(0); }
   syncing=true; syncAgain=false; setSyncChip("sync");
   var list;
-  return readJournals().then(function(rows){ list=rows; return pushPending(); }).then(pullRemote).then(function(n){
+  return readJournals().then(function(rows){ list=rows; return pushPending(); }).then(function(){ return pullRemote(); }).then(function(n){
     return syncJournals(list).then(function(changed){ if(changed) renderJournals(); return n || (changed?1:0); });
   }).then(function(n){
     return syncSetups().then(function(changed){ if(changed && isLogTab(curTab) && form) refreshSetupField(); return n; });
@@ -3043,7 +3085,7 @@ function syncNow(){
   }).catch(function(e){
     syncAgain=false;
     syncing=false; setSyncChip("fail",(e&&e.message)||String(e));
-    showBanner("cloud","Sync failed: "+esc((e&&e.message)||e)+". Your trades are safe in this browser and will go up when it works again.","note");
+    showBanner("cloud","Sync failed: "+esc((e&&e.message)||e)+". Nothing is lost: anything not up yet is kept in this browser and goes up when it works again.","note");
     return 0;
   });
 }
@@ -3096,12 +3138,10 @@ function showSignIn(){
   if(document.getElementById("signin")) return;
   var m=document.createElement("div"); m.className="modal"; m.id="signin";
   m.innerHTML='<div class="box" role="dialog" aria-modal="true">'+
-    '<h3>Sign in to sync</h3>'+
-    ''+
+    '<h3>Sign in</h3>'+
     '<input class="txt" id="siEmail" type="email" autocomplete="email" placeholder="you@example.com" style="width:100%">'+
     '<p class="tiny muted" id="siMsg" style="min-height:18px;margin:8px 0 0"></p>'+
     '<div class="row" style="margin-top:8px"><span class="spacer"></span>'+
-    '<button class="btn" data-si="skip">Work offline</button>'+
     '<button class="btn primary" data-si="send">Email me a link</button></div></div>';
   document.body.appendChild(m);
   var em=$("#siEmail",m), msg=$("#siMsg",m); em.focus();
@@ -3114,17 +3154,14 @@ function showSignIn(){
     });
   }
   m.addEventListener("click",function(e){
-    var b=e.target.closest("[data-si]"); if(!b) return;
-    if(b.dataset.si==="send"){ send(); return; }
-    m.remove(); setSyncChip("out");
-    showBanner("cloud","Working offline. Trades you log now stay in this browser until you sign in.","note");
+    if(e.target.closest("[data-si]")) send();
   });
   em.addEventListener("keydown",function(e){ if(e.key==="Enter"){ e.preventDefault(); send(); } });
 }
 
 function signOut(){
   if(!sb) return;
-  confirmBox("Sign out of this device?", "Your trades stay in the database and on your other devices. This browser stops syncing until you sign back in.", "Sign out").then(function(ok){
+  confirmBox("Sign out of this device?", "Your trades stay in the database and on your other devices. The journal can't be used here until you sign back in.", "Sign out").then(function(ok){
     if(!ok) return;
     sb.auth.signOut().then(function(){
       session=null; if(rtChannel){ try{ sb.removeChannel(rtChannel); }catch(e){} rtChannel=null; }
@@ -3134,22 +3171,22 @@ function signOut(){
 }
 function initCloud(){
   if(!cloudOn()){ setSyncChip("off"); return Promise.resolve(); }
-  setSyncChip("sync");
+  window.addEventListener("online", retryConnection);
+  window.addEventListener("offline", function(){ setSyncChip("offline"); showConnection(); });
+  setSyncChip("sync"); showConnection();
   return loadSB().then(function(){ return sb.auth.getSession(); }).then(function(r){
     session=(r.data&&r.data.session)||null;
     sb.auth.onAuthStateChange(function(ev,s){
       var had=!!session; session=s||null;
       if(session){ var m=document.getElementById("signin"); if(m) m.remove(); clearBanner("cloud"); firstSync(); watchRemote(); }
-      else if(had) setSyncChip("out");
+      else if(had){ setSyncChip("out"); showSignIn(); }
     });
-    if(session){ firstSync(); watchRemote(); } else showSignIn();
-    window.addEventListener("online", function(){ syncNow(); });
-    window.addEventListener("offline", function(){ setSyncChip("offline"); });
+    if(session){ firstSync(); watchRemote(); } else { setSyncChip("out"); showSignIn(); }
     document.addEventListener("visibilitychange", function(){ if(!document.hidden) syncNow(); });
     setInterval(function(){ syncNow(); }, 120000);
   }).catch(function(e){
     setSyncChip("fail",(e&&e.message)||String(e));
-    showBanner("cloud","Cloud sync couldn't start: "+esc((e&&e.message)||e)+". The journal still works in this browser.","note");
+    cloudStuck=(e&&e.message)||String(e); showConnection();
   });
 }
 
@@ -3162,8 +3199,8 @@ function initCloud(){
    at <project>/functions/v1/ai instead — which is the host deploy/_headers
    already allows in connect-src, so none of this widened the policy.
 
-   Both features are strictly additive. Sign out, go offline, or never deploy
-   the function at all, and the journal is exactly the journal it was.
+   Both features are strictly additive. Never deploy the function at all, and
+   the journal is exactly the journal it was.
    ====================================================================== */
 var AI_PATH="/functions/v1/ai", aiBusy=false, askLog=[], aiCalls=null;
 /* How much journal one question may carry. The free tier answering questions
@@ -3183,7 +3220,7 @@ var AI_TAG_BATCH=15, AI_TAG_NOTE_CHARS=1500;
 function aiWhyNot(){
   if(!cloudOn()) return "This needs the database, and the journal is running without one.";
   if(!session) return "Sign in first — an AI request is authorised with the same session as your trades.";
-  if(!navigator.onLine) return "You're offline. This is the one part of the journal that needs a connection.";
+  if(!navigator.onLine) return "You're offline.";
   return null;
 }
 function aiCall(payload){
@@ -3564,6 +3601,8 @@ function renderJournalRows(){
   box=$("#jmName"); if(box && typed && typed.id===renaming) box.value=typed.v;
   if(row) $$(".jrow",host).forEach(function(r){ if(r.dataset.j!==row) return;
     var el= act? $('[data-jm="'+act+'"]',r) : $("#jmName",r); if(!el) return; el.focus({preventScroll:true}); if(!act) el.setSelectionRange(typed.a, typed.b); });
+  /* the row that had the focus is gone: keep it in the pop-up, or Escape stops working */
+  var m=host.closest(".modal"); if(m && !m.contains(document.activeElement) && !$$(".modal").some(function(x){ return x!==m; })){ var o=$('.jopen',host); if(o) o.focus({preventScroll:true}); }
   var full=js.length>=JOURNAL_MAX_N;
   $("#jmNew").disabled=full; $('[data-jm="add"]').disabled=full;
   $("#jmCount").textContent=js.length+" of "+JOURNAL_MAX_N;
